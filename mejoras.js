@@ -1,13 +1,14 @@
 (function(){
-  const L = (en, es) => (typeof lang !== 'undefined' && lang === 'es' ? es : en);
+  // L(es, en) — SIEMPRE español primero, inglés segundo
+  const L = (es, en) => (typeof lang !== 'undefined' && lang === 'en' ? en : es);
   const THEME_KEY = 'tracker_2x2_theme';
   const RANKS = [
-    [0, 'Novice', 'Novato', '#9ca3af'],
-    [40, 'Beginner', 'Principiante', '#22c55e'],
-    [100, 'Enthusiast', 'Entusiasta', '#38bdf8'],
+    [0, 'Novato', 'Novice', '#9ca3af'],
+    [40, 'Principiante', 'Beginner', '#22c55e'],
+    [100, 'Entusiasta', 'Enthusiast', '#38bdf8'],
     [200, 'Pro', 'Pro', '#e5e7eb'],
-    [400, 'Connoisseur', 'Conocedor', '#cbd5e1'],
-    [700, 'Alg maniac', 'Loco de los algoritmos', '#f59e0b']
+    [400, 'Conocedor', 'Connoisseur', '#cbd5e1'],
+    [700, 'Loco de los algoritmos', 'Alg maniac', '#f59e0b']
   ];
 
   const pctText = (a, b) => {
@@ -27,7 +28,7 @@
       el.className = 'mx-toast hidden';
       document.body.appendChild(el);
     }
-    el.innerHTML = `<span>${msg}</span>` + (canUndo ? `<button type="button" id="mxUndoBtn">${L('Undo', 'Deshacer')}</button>` : '');
+    el.innerHTML = `<span>${msg}</span>` + (canUndo ? `<button type="button" id="mxUndoBtn">${L('Deshacer', 'Undo')}</button>` : '');
     el.classList.remove('hidden');
     const undo = el.querySelector('#mxUndoBtn');
     if(undo && lastBackup){
@@ -68,11 +69,11 @@
   }
 
   function resetSummaryText(st){
-    const casesWord = L(st.learnedCases === 1 ? 'case' : 'cases', st.learnedCases === 1 ? 'caso' : 'casos');
-    const altWord = L(st.altMarked === 1 ? 'alternate' : 'alternates', st.altMarked === 1 ? 'alternativo' : 'alternativos');
+    const casesWord = L(st.learnedCases === 1 ? 'caso' : 'casos', st.learnedCases === 1 ? 'case' : 'cases');
+    const altWord = L(st.altMarked === 1 ? 'alternativo' : 'alternativos', st.altMarked === 1 ? 'alternate' : 'alternates');
     return L(
-      `Deleting ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`,
-      `Estás borrando ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`
+      `Estás borrando ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`,
+      `Deleting ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`
     );
   }
 
@@ -109,14 +110,14 @@
     if(!list || !list.length || typeof colors === 'undefined') return;
     const st = altStats(list);
     if(!st.markedIds.length){
-      showToast(L(`${label} is already empty.`, `${label} ya está vacío.`));
+      showToast(L(`${label} ya está vacío.`, `${label} is already empty.`));
       return;
     }
     const summary = resetSummaryText(st);
     if(requireConfirm){
       const ok = confirm(L(
-        `Are you sure you want to reset all ${label}? ${summary}.`,
-        `¿Estás seguro de querer reiniciar todo ${label}? ${summary}.`
+        `¿Estás seguro de querer reiniciar todo ${label}? ${summary}.`,
+        `Are you sure you want to reset all ${label}? ${summary}.`
       ));
       if(!ok) return;
     }
@@ -125,7 +126,7 @@
     if(typeof saveJSON === 'function' && typeof STORE_KEY !== 'undefined') saveJSON(STORE_KEY, colors);
     if(typeof renderAll === 'function') renderAll();
     if(window.cloudSave) window.cloudSave();
-    showToast(L(`${label} reset (${summary}).`, `${label} reiniciado (${summary}).`), true);
+    showToast(L(`${label} reiniciado (${summary}).`, `${label} reset (${summary}).`), true);
   }
 
   function learnBtn(list){
@@ -133,7 +134,7 @@
     const n = list.filter(v => typeof variantIsLearned === 'function' && variantIsLearned(v)).length;
     const all = list.length > 0 && n === list.length;
     b.className = 'learn' + (all ? ' on' : '');
-    b.textContent = all ? L('✓ Learned', '✓ Aprendido') : L('Mark learned', 'Marcar aprendido');
+    b.textContent = all ? L('✓ Aprendido', '✓ Learned') : L('Marcar aprendido', 'Mark learned');
     b.onclick = e => { e.stopPropagation(); toggleSet(list); };
     return b;
   }
@@ -143,10 +144,10 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'mx-reset';
-    b.textContent = L('Reset', 'Reiniciar');
+    b.textContent = L('Reiniciar', 'Reset');
     b.title = st.markedIds.length
       ? resetSummaryText(st)
-      : L('Nothing marked to reset', 'Nada marcado para reiniciar');
+      : L('Nada marcado para reiniciar', 'Nothing marked to reset');
     b.disabled = st.markedIds.length === 0;
     b.onclick = e => { e.stopPropagation(); resetList(label, list, requireConfirm); };
     return b;
@@ -288,7 +289,7 @@
       const rows = Array.from(body.querySelectorAll('.valg-row'));
       const grouped = new Map();
       rows.forEach(r => {
-        const setName = extractRowSet(r) || L('Other', 'Otro');
+        const setName = extractRowSet(r) || L('Otro', 'Other');
         if(!grouped.has(setName)) grouped.set(setName, []);
         grouped.get(setName).push(r);
       });
@@ -362,18 +363,18 @@
 
     filterBar.innerHTML =
       `<div class="mx-filter-row">` +
-        `<button type="button" class="mx-filter-chip ${activeColorFilter === 'all' ? 'active' : ''}" data-key="all">${L('All', 'Todos')}</button>` +
+        `<button type="button" class="mx-filter-chip ${activeColorFilter === 'all' ? 'active' : ''}" data-key="all">${L('Todos', 'All')}</button>` +
         COLOR_META.map(cm =>
           `<button type="button" class="mx-filter-chip ${activeColorFilter === cm.key ? 'active' : ''}" data-key="${cm.key}"><i style="background:var(--${cm.key})"></i>${typeof t === 'function' ? t(cm.labelKey) : cm.key}</button>`
         ).join('') +
       `</div>` +
       `<div class="mx-set-row">` +
-        `<button type="button" class="mx-set-chip ${activeSetFilter === 'all' ? 'active' : ''}" data-set="all">${L('All sets', 'Todos los sets')}</button>` +
+        `<button type="button" class="mx-set-chip ${activeSetFilter === 'all' ? 'active' : ''}" data-set="all">${L('Todos los sets', 'All sets')}</button>` +
         validSets.map(s =>
           `<button type="button" class="mx-set-chip ${activeSetFilter === s ? 'active' : ''}" data-set="${s}">${s}</button>`
         ).join('') +
-        `<select class="mx-set-select" aria-label="${L('Filter by set', 'Filtrar por set')}">` +
-          `<option value="all" ${activeSetFilter === 'all' ? 'selected' : ''}>${L('All sets', 'Todos los sets')}</option>` +
+        `<select class="mx-set-select" aria-label="${L('Filtrar por set', 'Filter by set')}">` +
+          `<option value="all" ${activeSetFilter === 'all' ? 'selected' : ''}>${L('Todos los sets', 'All sets')}</option>` +
           validSets.map(s => `<option value="${s}" ${activeSetFilter === s ? 'selected' : ''}>${s}</option>`).join('') +
         `</select>` +
       `</div>`;
@@ -467,20 +468,20 @@
       if(scope === 'all'){
         let i = 0;
         while(RANKS[i + 1] && n >= RANKS[i + 1][0]) i++;
-        const [min, en, es, col] = RANKS[i];
+        const [min, es, en, col] = RANKS[i];
         const next = RANKS[i + 1];
-        extra = `<div class="value" style="color:${col}">${n} · ${L(en, es)}</div>${bar(next ? (100 * (n - min)) / (next[0] - min) : 100, col)}
-          <small>${next ? L(`${next[0] - n} more to reach ${next[1]}`, `Te faltan ${next[0] - n} para ${next[2]}`) : L('Highest rank', 'Rango máximo')}${altTxt}</small>`;
+        extra = `<div class="value" style="color:${col}">${n} · ${L(es, en)}</div>${bar(next ? (100 * (n - min)) / (next[0] - min) : 100, col)}
+          <small>${next ? L(`Te faltan ${next[0] - n} para ${next[1]}`, `${next[0] - n} more to reach ${next[2]}`) : L('Rango máximo', 'Highest rank')}${altTxt}</small>`;
       } else {
         const q = s.totalVariants ? (100 * n) / s.totalVariants : 0;
-        extra = `<div class="value">${n}</div>${bar(q, typeof barColor === 'function' ? barColor(Math.round(q)) : '#22c55e')}<small>${pctText(n, s.totalVariants)} ${L('of your goal cases', 'de los casos de tu meta')}${altTxt}</small>`;
+        extra = `<div class="value">${n}</div>${bar(q, typeof barColor === 'function' ? barColor(Math.round(q)) : '#22c55e')}<small>${pctText(n, s.totalVariants)} ${L('de los casos de tu meta', 'of your goal cases')}${altTxt}</small>`;
       }
       return `<div class="panel ${currentScope === scope ? 'active' : ''}" data-scope="${scope}">
-        <div class="panel-title">${scope === 'goal' ? L('My goal', 'Mi meta') : L('All 2x2', 'Todo 2x2')}</div>
+        <div class="panel-title">${scope === 'goal' ? L('Mi meta', 'My goal') : L('Todo 2x2', 'All 2x2')}</div>
         <div class="stats-grid">
-          <div class="stat-card"><div class="label">${L('Cases learned', 'Casos aprendidos')}</div>
+          <div class="stat-card"><div class="label">${L('Casos aprendidos', 'Cases learned')}</div>
             <div class="value">${s.learnedVariants}/${s.totalVariants}</div>${bar(p, typeof barColor === 'function' ? barColor(Math.round(p)) : '#22c55e')}<small>${pctText(s.learnedVariants, s.totalVariants)}</small></div>
-          <div class="stat-card"><div class="label">${L('Algorithms known', 'Algoritmos conocidos')}</div>${extra}</div>
+          <div class="stat-card"><div class="label">${L('Algoritmos conocidos', 'Algorithms known')}</div>${extra}</div>
         </div></div>`;
     }).join('');
 
@@ -496,8 +497,8 @@
     if(noteEl){
       noteEl.className = 'stats-note mx-tip';
       noteEl.innerHTML = L(
-        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for sets and color dots for algs. Tap a box above to switch lists.',
-        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets y los colores para algs. Toca un recuadro para cambiar de lista.'
+        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets y los colores para algs. Toca un recuadro para cambiar de lista.',
+        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for sets and color dots for algs. Tap a box above to switch lists.'
       );
     }
     groupAccountButtons();
