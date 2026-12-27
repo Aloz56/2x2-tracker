@@ -1,4 +1,3 @@
-
 const CASES = window.CASES_DATA;
 const IMAGES = window.IMG;
 const STORE_KEY = 'alg2x2_colors_v2';
@@ -214,7 +213,8 @@ function toggleSubOpen(key){
 }
 
 function variantCardHtml(v){
-  const img = v.image ? `<img src="${IMAGES[v.image]}" alt="variant">` : `<small class="vlabel">${lang==='es'?'Sin imagen en el Excel':'No image in the spreadsheet'}</small>`;
+  const src = v.image && IMAGES[v.image] ? IMAGES[v.image] : '';
+  const img = src ? `<img src="${src}" alt="variant" onerror="this.style.display='none'">` : `<small class="vlabel">${lang==='es'?'Sin imagen disponible':'No image available'}</small>`;
   const label = v.label ? `<div class="vlabel">${esc(lang==='es' ? v.labelEs : v.label)}</div>` : '';
   return `<div class="variant-card">
     ${label}${img}
@@ -277,7 +277,7 @@ function renderColorsView(){
   const byColor = {}; COLOR_META.forEach(c => byColor[c.key] = []);
   CASES.forEach(c => c.subcases.forEach(sc => sc.variants.forEach(v => v.algs.forEach(a => {
     const col = colors[a.id];
-    if(col) byColor[col].push({...a, case:c.case, sub:sc.name});
+    if(byColor[col]) byColor[col].push({...a, case:c.case, sub:sc.name});
   }))));
   const anyColored = Object.values(byColor).some(arr => arr.length);
   if(!anyColored){
@@ -294,12 +294,13 @@ function renderColorsView(){
       </div>
       <div class="case-body">
         <div class="subcase" style="padding:4px 2px;">
-        ${list.map(a => `
-          <div class="valg-row" style="padding:6px 9px;">
-            <span class="valg-text" style="font-size:11.5px;"><b>${esc(a.case)} · ${esc(a.sub)}:</b> ${esc(a.text)}</span>
+        ${list.map(a => {
+          const tag = [a.case, a.sub].filter(Boolean).join(' · ');
+          return `<div class="valg-row" style="padding:6px 9px;">
+            <span class="valg-text" style="font-size:11.5px;"><b>${esc(tag)}:</b> ${esc(a.text)}</span>
             ${dotHtml(a.id)}
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
         </div>
       </div>
     </section>`;
@@ -382,7 +383,7 @@ renderAll();
 
 // Logo: cubo 2x2 con una mezcla aleatoria válida (nuevo en cada visita)
 function drawLogo(){
-  const col=[['#ff8b1f','#e53935'],['#ffd60a','#ffffff'],['#1e6fe0','#22b14c']]; // [-,+] por eje x,y,z
+  const col=[['#ff8b1f','#e53935'],['#ffd60a','#ffffff'],['#1e6fe0','#22b14c']];
   let st=[];
   for(let a=0;a<3;a++) for(const s of [-1,1]) for(const i of [-.5,.5]) for(const j of [-.5,.5]){
     const p=[0,0,0], n=[0,0,0]; p[a]=s; n[a]=s; p[(a+1)%3]=i; p[(a+2)%3]=j;
