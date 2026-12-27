@@ -16,51 +16,77 @@
   };
   const vars = c => (c && Array.isArray(c.subcases)) ? c.subcases.flatMap(s => s.variants || []) : [];
 
+  let lastBackup = null;
+  let toastTimer = null;
+
+  function showToast(msg, canUndo = false){
+    let el = document.getElementById('mxToast');
+    if(!el){
+      el = document.createElement('div');
+      el.id = 'mxToast';
+      el.className = 'mx-toast hidden';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `<span>${msg}</span>` + (canUndo ? `<button type="button" id="mxUndoBtn">${L('Undo', 'Deshacer')}</button>` : '');
+    el.classList.remove('hidden');
+    const undo = el.querySelector('#mxUndoBtn');
+    if(undo && lastBackup){
+      undo.onclick = () => {
+        if(typeof colors === 'undefined') return;
+        Object.keys(colors).forEach(k => delete colors[k]);
+        Object.assign(colors, lastBackup);
+        if(typeof saveJSON === 'function' && typeof STORE_KEY !== 'undefined') saveJSON(STORE_KEY, colors);
+        if(typeof renderAll === 'function') renderAll();
+        if(window.cloudSave) window.cloudSave();
+        el.classList.add('hidden');
+      };
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+  }
+
   function markedCountInVariant(v){
     if(!v || !Array.isArray(v.algs) || typeof colors === 'undefined' || !colors) return 0;
     return v.algs.filter(a => Boolean(colors[a.id])).length;
   }
 
-  // Caso base = 1 si hay al menos 1 marca; alternativos = marcas extra por encima del caso base
   function altStats(variantList){
     const list = Array.isArray(variantList) ? variantList : [];
-    let learnedCases = 0;
-    let totalMarkedAlgs = 0;
-    let altMarked = 0;
-    let totalCatalogAlgs = 0;
-
+    let learnedCases = 0, totalMarkedAlgs = 0, altMarked = 0;
+    const markedIds = [];
     list.forEach(v => {
       const algs = (v && Array.isArray(v.algs)) ? v.algs : [];
-      totalCatalogAlgs += algs.length;
-      const k = algs.filter(a => typeof colors !== 'undefined' && colors && colors[a.id]).length;
-      if(k > 0){
+      const hits = algs.filter(a => typeof colors !== 'undefined' && colors && colors[a.id]);
+      if(hits.length > 0){
         learnedCases += 1;
-        totalMarkedAlgs += k;
-        altMarked += Math.max(0, k - 1);
+        totalMarkedAlgs += hits.length;
+        altMarked += Math.max(0, hits.length - 1);
+        hits.forEach(a => markedIds.push(a.id));
       }
     });
+    return { learnedCases, totalMarkedAlgs, altMarked, markedIds };
+  }
 
-    return { learnedCases, totalMarkedAlgs, altMarked, totalCatalogAlgs };
+  function resetSummaryText(st){
+    const casesWord = L(st.learnedCases === 1 ? 'case' : 'cases', st.learnedCases === 1 ? 'caso' : 'casos');
+    const altWord = L(st.altMarked === 1 ? 'alternate' : 'alternates', st.altMarked === 1 ? 'alternativo' : 'alternativos');
+    return L(
+      `Deleting ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`,
+      `Estás borrando ${st.learnedCases} ${casesWord} + ${st.altMarked} ${altWord}`
+    );
   }
 
   let theme = localStorage.getItem(THEME_KEY) || 'dark';
   function applyTheme(){
     document.documentElement.setAttribute('data-theme', theme);
     const btn = document.getElementById('themeToggleBtn');
-    if(btn){
-      btn.textContent = theme === 'dark' ? L('Claro', 'Light') : L('Oscuro', 'Dark');
-    }
+    if(btn) btn.textContent = theme === 'dark' ? L('Claro', 'Light') : L('Oscuro', 'Dark');
   }
 
   window.statsForCases = function(list){
     const v = (list || []).flatMap(vars);
     const st = altStats(v);
-    return {
-      totalVariants: v.length,
-      learnedVariants: st.learnedCases,
-      totalKnownAlgs: st.totalMarkedAlgs,
-      altMarked: st.altMarked
-    };
+    return { totalVariants: v.length, learnedVariants: st.learnedCases, totalKnownAlgs: st.totalMarkedAlgs, altMarked: st.altMarked };
   };
 
   function toggleSet(list){
@@ -79,6 +105,29 @@
     if(window.cloudSave) window.cloudSave();
   }
 
+  function resetList(label, list, requireConfirm){
+    if(!list || !list.length || typeof colors === 'undefined') return;
+    const st = altStats(list);
+    if(!st.markedIds.length){
+      showToast(L(`${label} is already empty.`, `${label} ya está vacío.`));
+      return;
+    }
+    const summary = resetSummaryText(st);
+    if(requireConfirm){
+      const ok = confirm(L(
+        `Are you sure you want to reset all ${label}? ${summary}.`,
+        `¿Estás seguro de querer reiniciar todo ${label}? ${summary}.`
+      ));
+      if(!ok) return;
+    }
+    lastBackup = Object.assign({}, colors);
+    st.markedIds.forEach(id => delete colors[id]);
+    if(typeof saveJSON === 'function' && typeof STORE_KEY !== 'undefined') saveJSON(STORE_KEY, colors);
+    if(typeof renderAll === 'function') renderAll();
+    if(window.cloudSave) window.cloudSave();
+    showToast(L(`${label} reset (${summary}).`, `${label} reiniciado (${summary}).`), true);
+  }
+
   function learnBtn(list){
     const b = document.createElement('button');
     const n = list.filter(v => typeof variantIsLearned === 'function' && variantIsLearned(v)).length;
@@ -86,6 +135,20 @@
     b.className = 'learn' + (all ? ' on' : '');
     b.textContent = all ? L('✓ Learned', '✓ Aprendido') : L('Mark learned', 'Marcar aprendido');
     b.onclick = e => { e.stopPropagation(); toggleSet(list); };
+    return b;
+  }
+
+  function resetBtn(label, list, requireConfirm){
+    const st = altStats(list);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mx-reset';
+    b.textContent = L('Reset', 'Reiniciar');
+    b.title = st.markedIds.length
+      ? resetSummaryText(st)
+      : L('Nothing marked to reset', 'Nada marcado para reiniciar');
+    b.disabled = st.markedIds.length === 0;
+    b.onclick = e => { e.stopPropagation(); resetList(label, list, requireConfirm); };
     return b;
   }
 
@@ -111,15 +174,13 @@
         const stAll = altStats(allVars);
 
         const frac = sec.querySelector('.cfrac2');
-        if(frac){
-          frac.textContent = `${stAll.learnedCases}/${allVars.length} · ${pctText(stAll.learnedCases, allVars.length)}`;
-        }
+        if(frac) frac.textContent = `${stAll.learnedCases}/${allVars.length} · ${pctText(stAll.learnedCases, allVars.length)}`;
 
         const titleEl = sec.querySelector('.case-title');
         if(titleEl){
-          titleEl.querySelectorAll('.learn').forEach(x => x.remove());
+          titleEl.querySelectorAll('.learn, .mx-reset').forEach(x => x.remove());
           setBadge(titleEl, stAll.altMarked > 0 ? `+${stAll.altMarked} alt` : '');
-          titleEl.append(learnBtn(allVars));
+          titleEl.append(learnBtn(allVars), resetBtn(c.case, allVars, true));
         }
 
         if(!c.flat){
@@ -127,9 +188,9 @@
             const sub = c.subcases && c.subcases[j];
             if(!sub) return;
             const stSub = altStats(sub.variants || []);
-            h.querySelectorAll('.learn').forEach(x => x.remove());
+            h.querySelectorAll('.learn, .mx-reset').forEach(x => x.remove());
             setBadge(h, stSub.altMarked > 0 ? `+${stSub.altMarked} alt` : '');
-            h.append(learnBtn(sub.variants || []));
+            h.append(learnBtn(sub.variants || []), resetBtn(`${c.case} · ${sub.name}`, sub.variants || [], false));
           });
         }
 
@@ -182,54 +243,62 @@
     }
   }
 
-  // Acordeones nativos en Mis colores sin clonar ni romper onclick="setColor(...)"
   let activeColorFilter = 'all';
+  let activeSetFilter = 'all';
+
   function enhanceColorsView(){
     const cv = document.getElementById('colorsView');
-    if(!cv) return;
+    if(!cv || typeof COLOR_META === 'undefined' || typeof CASES === 'undefined') return;
+
+    const setsInMarks = new Set();
+    CASES.forEach(c => c.subcases.forEach(sc => sc.variants.forEach(v => v.algs.forEach(a => {
+      if(colors && colors[a.id]) setsInMarks.add(c.case);
+    }))));
 
     let filterBar = cv.querySelector('.mx-color-filter');
-    if(!filterBar && typeof COLOR_META !== 'undefined'){
+    if(!filterBar){
       filterBar = document.createElement('div');
       filterBar.className = 'mx-color-filter';
-      const allChip = document.createElement('button');
-      allChip.type = 'button';
-      allChip.className = 'mx-filter-chip active';
-      allChip.dataset.key = 'all';
-      allChip.textContent = L('All', 'Todos');
-      filterBar.appendChild(allChip);
-
-      COLOR_META.forEach(cm => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mx-filter-chip';
-        b.dataset.key = cm.key;
-        b.innerHTML = `<i style="background:var(--${cm.key})"></i>${typeof t === 'function' ? t(cm.labelKey) : cm.key}`;
-        filterBar.appendChild(b);
-      });
-
-      filterBar.addEventListener('click', e => {
-        const btn = e.target.closest('.mx-filter-chip');
-        if(!btn) return;
-        activeColorFilter = btn.dataset.key;
-        applyColorFilter();
-      });
       cv.prepend(filterBar);
+    }
+
+    const setOptions = ['all', ...Array.from(setsInMarks)];
+    if(!setOptions.includes(activeSetFilter)) activeSetFilter = 'all';
+
+    filterBar.innerHTML =
+      `<button type="button" class="mx-filter-chip ${activeColorFilter === 'all' ? 'active' : ''}" data-key="all">${L('All', 'Todos')}</button>` +
+      COLOR_META.map(cm =>
+        `<button type="button" class="mx-filter-chip ${activeColorFilter === cm.key ? 'active' : ''}" data-key="${cm.key}"><i style="background:var(--${cm.key})"></i>${typeof t === 'function' ? t(cm.labelKey) : cm.key}</button>`
+      ).join('') +
+      `<select class="mx-set-select" aria-label="${L('Filter by set', 'Filtrar por set')}">` +
+        setOptions.map(s => `<option value="${s}" ${activeSetFilter === s ? 'selected' : ''}>${s === 'all' ? L('All sets', 'Todos los sets') : s}</option>`).join('') +
+      `</select>`;
+
+    filterBar.onclick = e => {
+      const btn = e.target.closest('.mx-filter-chip');
+      if(!btn) return;
+      activeColorFilter = btn.dataset.key;
+      applyColorFilter();
+    };
+    const sel = filterBar.querySelector('.mx-set-select');
+    if(sel){
+      sel.onchange = () => {
+        activeSetFilter = sel.value;
+        applyColorFilter();
+      };
     }
 
     const sections = Array.from(cv.querySelectorAll(':scope > section.case-section'));
     sections.forEach((sec, idx) => {
-      if(sec.dataset.mxWrapped === '1') return;
       const title = sec.querySelector('.case-title');
       const body = sec.querySelector('.case-body');
       if(!title || !body) return;
-
       const keyMatch = COLOR_META.find(cm => title.textContent.includes(typeof t === 'function' ? t(cm.labelKey) : cm.key));
-      sec.dataset.colorKey = keyMatch ? keyMatch.key : 'other';
+      const colorKey = keyMatch ? keyMatch.key : 'other';
 
       const details = document.createElement('details');
       details.className = 'mx-color-acc';
-      details.dataset.colorKey = sec.dataset.colorKey;
+      details.dataset.colorKey = colorKey;
       details.open = idx === 0;
 
       const summary = document.createElement('summary');
@@ -254,7 +323,19 @@
       b.classList.toggle('active', b.dataset.key === activeColorFilter);
     });
     cv.querySelectorAll(':scope > details.mx-color-acc').forEach(d => {
-      d.classList.toggle('hidden', activeColorFilter !== 'all' && d.dataset.colorKey !== activeColorFilter);
+      const rows = Array.from(d.querySelectorAll('.valg-row'));
+      let visibleCount = 0;
+      rows.forEach(r => {
+        const txt = r.textContent || '';
+        const matchSet = activeSetFilter === 'all' || txt.includes(activeSetFilter + ' ·') || txt.startsWith(activeSetFilter + ':');
+        r.classList.toggle('hidden', !matchSet);
+        if(matchSet) visibleCount += 1;
+      });
+      const matchColor = activeColorFilter === 'all' || d.dataset.colorKey === activeColorFilter;
+      const shouldShow = matchColor && visibleCount > 0;
+      d.classList.toggle('hidden', !shouldShow);
+      const frac = d.querySelector('.cfrac2');
+      if(frac) frac.textContent = String(visibleCount);
     });
   }
 
@@ -317,9 +398,9 @@
     const noteEl = document.getElementById('statsNote');
     if(noteEl){
       noteEl.className = 'stats-note mx-tip';
-      noteEl.textContent = L(
-        'Tip: use “Mark learned” for sets and color dots for algs. Tap a box above to switch lists.',
-        'Tip: usa “Marcar aprendido” para sets y los colores para algs. Toca un recuadro para cambiar de lista.'
+      noteEl.innerHTML = L(
+        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for sets and color dots for algs. Tap a box above to switch lists.',
+        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets y los colores para algs. Toca un recuadro para cambiar de lista.'
       );
     }
     groupAccountButtons();
@@ -351,30 +432,35 @@ body::before{background:var(--surface)!important;}
 .panel.active{border:2px solid var(--accent);padding:7px;}
 .panel-title{font-size:13px;font-weight:800;margin-bottom:6px;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
-.mx-tip{max-width:740px;margin:6px auto 10px!important;padding:6px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:11.5px;}
+.mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
 
-.account button{border-color:var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;padding:8px 14px!important;font-size:13px!important;border-radius:10px!important;}
-.mx-wca-pair{display:inline-flex;align-items:stretch;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface2);}
-.mx-wca-pair button{border:0!important;border-radius:0!important;margin:0!important;background:transparent!important;display:inline-flex;align-items:center;justify-content:center;}
-.mx-wca-pair #why{width:38px;padding:0!important;border-left:1px solid var(--border)!important;}
+.account{gap:10px!important;}
+.account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;padding:8px 14px!important;font-size:13px!important;border-radius:10px!important;}
+.mx-wca-pair{display:inline-flex;align-items:center;gap:6px;}
+.mx-wca-pair #why{width:36px;height:36px;padding:0!important;border-radius:10px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;}
 
-.learn{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.learn, .mx-reset{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .learn.on{background:var(--green);border-color:var(--green);color:#06210d;}
+.mx-reset{margin-left:6px;opacity:.9;}
+.mx-reset:hover:not(:disabled){border-color:#ef4444;color:#fca5a5;}
+.mx-reset:disabled{opacity:.4;cursor:default;}
 .mx-alt-badge{margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);color:var(--muted);background:var(--surface2);white-space:nowrap;}
 .case-title .cfrac2{white-space:nowrap;}
 .scope-btn,.view-tab,.learn,.case-chip{user-select:none;}
 
-/* Mis colores: acordeón limpio + filtro por color */
-.mx-color-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.mx-color-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;}
 .mx-filter-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;}
 .mx-filter-chip i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.35);}
 .mx-filter-chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
+.mx-set-select{margin-left:auto;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;}
 .mx-color-acc{border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:10px;overflow:hidden;}
 .mx-color-summary{display:flex;align-items:center;gap:8px;padding:13px 14px;font-weight:800;font-size:15px;cursor:pointer;list-style:none;user-select:none;}
 .mx-color-summary .cfrac2{margin-left:auto;font-size:12px;color:var(--muted);}
 .mx-color-body{padding:0 10px 10px;}
 
-/* Contraste de círculos y leyenda en modo claro */
+.mx-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);}
+.mx-toast button{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
+
 :root[data-theme="light"] .dot,
 :root[data-theme="light"] .legend i{border:2px solid #1e293b!important;box-sizing:border-box;}
 :root[data-theme="light"] .dot:not(.selected){background:#ffffff!important;}
