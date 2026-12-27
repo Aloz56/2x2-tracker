@@ -276,6 +276,25 @@
     obs.observe(acc, { childList: true, subtree: true });
   }
 
+  function dockGoalButton(){
+    const btn = document.querySelector('header .settings-btn, #settingsBtn');
+    const goalPanel = document.querySelector('.panel[data-scope="goal"]');
+    if(!btn || !goalPanel) return;
+    const titleEl = goalPanel.querySelector('.panel-title');
+    if(!titleEl) return;
+
+    let head = goalPanel.querySelector('.mx-panel-head');
+    if(!head){
+      head = document.createElement('div');
+      head.className = 'mx-panel-head';
+      titleEl.parentNode.insertBefore(head, titleEl);
+      head.appendChild(titleEl);
+    }
+    btn.classList.add('mx-goal-btn');
+    btn.setAttribute('aria-label', L('Configurar meta', 'Configure goal'));
+    if(btn.parentNode !== head) head.appendChild(btn);
+  }
+
   let activeColorFilter = 'all';
   let activeSetFilter = 'all';
 
@@ -635,7 +654,7 @@
 
     panels.querySelectorAll('.panel').forEach(el => {
       el.onclick = e => {
-        if(e.target.closest('.mx-rank-arrow') || e.target.closest('.mx-rank-popover')) return;
+        if(e.target.closest('.mx-rank-arrow') || e.target.closest('.mx-rank-popover') || e.target.closest('.mx-goal-btn')) return;
         currentScope = el.dataset.scope;
         document.querySelectorAll('.scope-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === currentScope));
         if(typeof renderAll === 'function') renderAll();
@@ -659,6 +678,7 @@
         '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for sets and color dots for algs. Tap a box above to switch lists.'
       );
     }
+    dockGoalButton();
     groupAccountButtons();
     applyTheme();
   };
@@ -698,10 +718,21 @@
 }
 body::before{background:var(--surface)!important;}
 .stats-box, .scope-toggle{display:none!important;}
-.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
-div.panel{display:block;width:100%;text-align:left;color:var(--text);font:inherit;border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
+
+/* Título más marcado */
+.title-row h1{font-size:23px!important;font-weight:800!important;letter-spacing:-0.02em!important;line-height:1.15!important;}
+:root:not([data-theme="light"]) .title-row h1{
+  background:linear-gradient(90deg,#ffffff 0%,#cbd5e1 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin-bottom:6px;width:100%;min-width:0;}
+div.panel{display:block;width:100%;min-width:0;text-align:left;color:var(--text);font:inherit;border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
 div.panel.active{border:2px solid var(--accent);padding:7px;}
-.panel-title{font-size:13px;font-weight:800;margin-bottom:6px;}
+.mx-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.panel-title{font-size:13.5px;font-weight:800;margin:0;}
+.mx-goal-btn{border-radius:999px!important;padding:4px 11px!important;font-size:11.5px!important;font-weight:700!important;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border))!important;background:color-mix(in srgb,var(--accent) 14%,var(--surface2))!important;color:var(--text)!important;}
+.mx-goal-btn:hover{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 24%,var(--surface2))!important;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
 
@@ -734,12 +765,12 @@ header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!imp
 .view-tab{border:none!important;border-radius:9px!important;padding:7px 14px!important;font-weight:700!important;}
 .view-tab.active{background:var(--accent)!important;color:var(--accent-text)!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;}
 
-.learn, .mx-reset{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.learn, .mx-reset{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;}
 .learn.on{background:var(--green);border-color:var(--green);color:#06210d;}
 .mx-reset{margin-left:6px;opacity:.9;}
 .mx-reset:hover:not(:disabled){border-color:#ef4444;color:#fca5a5;}
 .mx-reset:disabled{opacity:.4;cursor:default;}
-.mx-alt-badge{margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);color:var(--muted);background:var(--surface2);white-space:nowrap;}
+.mx-alt-badge{margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);color:var(--muted);background:var(--surface2);white-space:nowrap;flex-shrink:0;}
 .case-title .cfrac2{white-space:nowrap;}
 .scope-btn,.view-tab,.learn,.case-chip{user-select:none;}
 
@@ -771,12 +802,22 @@ header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!imp
 #colorsView .color-thumb{width:46px!important;height:46px!important;border-radius:8px!important;}
 #colorsView .valg-text{font-size:13.5px!important;line-height:1.4!important;letter-spacing:0.01em;}
 #colorsView .valg-row{padding:8px 11px!important;gap:10px!important;}
+
+@media (max-width:640px){
+  .title-row h1{font-size:19px!important;}
+  .panels{grid-template-columns:1fr!important;}
+  .case-title, .subcase-head{flex-wrap:wrap!important;}
+  .case-title .learn, .case-title .mx-reset,
+  .subcase-head .learn, .subcase-head .mx-reset{margin-left:0!important;}
+  .mx-rank-popover{right:auto;left:0;min-width:190px;}
+}
 </style>`);
 
   groupAccountButtons();
   watchAccount();
   applyTheme();
   if(typeof renderAll === 'function') renderAll();
+  dockGoalButton();
   if(typeof drawLogo === 'function') drawLogo();
   enhanceColorsView();
 })();
