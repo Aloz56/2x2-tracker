@@ -239,6 +239,7 @@
       }
       inBtn.classList.add('mx-btn-primary');
       qBtn.textContent = '?';
+      qBtn.classList.add('mx-q-circle');
     }
     const rankBtn = acc.querySelector('#rank');
     if(rankBtn){
@@ -251,12 +252,19 @@
   let activeColorFilter = 'all';
   let activeSetFilter = 'all';
 
-  function extractRowSet(row){
+  function parseRowSetAndSub(row){
     const txt = (row.textContent || '').trim();
-    const m = txt.match(/^([^:]+?)\s*·/);
-    if(m) return m[1].trim();
+    const parts = txt.split('·').map(s => s.trim());
+    if(parts.length >= 2){
+      const setName = parts[0];
+      const rest = parts.slice(1).join(' · ');
+      const colon = rest.indexOf(':');
+      const subName = colon > 0 ? rest.slice(0, colon).trim() : L('General', 'General');
+      return { setName, subName };
+    }
     const colon = txt.indexOf(':');
-    return colon > 0 ? txt.slice(0, colon).trim() : '';
+    const setName = colon > 0 ? txt.slice(0, colon).trim() : L('Otro', 'Other');
+    return { setName, subName: L('General', 'General') };
   }
 
   function buildColorSetIndex(){
@@ -278,9 +286,9 @@
     if(!cv || typeof COLOR_META === 'undefined' || typeof CASES === 'undefined') return;
 
     const index = buildColorSetIndex();
-
     const sections = Array.from(cv.querySelectorAll(':scope > section.case-section'));
-    sections.forEach((sec, idx) => {
+
+    sections.forEach((sec) => {
       const title = sec.querySelector('.case-title');
       const body = sec.querySelector('.case-body');
       if(!title || !body) return;
@@ -290,18 +298,19 @@
       const rows = Array.from(body.querySelectorAll('.valg-row'));
       const grouped = new Map();
       rows.forEach(r => {
-        const setName = extractRowSet(r) || L('Otro', 'Other');
-        if(!grouped.has(setName)) grouped.set(setName, []);
-        grouped.get(setName).push(r);
+        const { setName, subName } = parseRowSetAndSub(r);
+        if(!grouped.has(setName)) grouped.set(setName, new Map());
+        const subMap = grouped.get(setName);
+        if(!subMap.has(subName)) subMap.set(subName, []);
+        subMap.get(subName).push(r);
       });
 
       const secWrap = document.createElement('section');
       secWrap.className = 'case-section mx-color-section';
       secWrap.dataset.colorKey = colorKey;
 
-      const isOpen = idx === 0;
       const head = document.createElement('div');
-      head.className = 'case-title' + (isOpen ? ' open' : '');
+      head.className = 'case-title';
       const rawDot = title.querySelector('i');
       const dotHtmlStr = rawDot ? rawDot.outerHTML : '';
       const labelText = COLOR_META.find(cm => cm.key === colorKey);
@@ -309,20 +318,41 @@
       head.innerHTML = `<span class="arrow">▸</span>${dotHtmlStr}<span>${labelStr}</span><span class="cfrac2">${rows.length}</span>`;
 
       const secBody = document.createElement('div');
-      secBody.className = 'case-body' + (isOpen ? '' : ' hidden');
+      secBody.className = 'case-body hidden';
 
-      grouped.forEach((list, setName) => {
+      grouped.forEach((subMap, setName) => {
+        const totalInSet = Array.from(subMap.values()).reduce((acc, arr) => acc + arr.length, 0);
         const sub = document.createElement('div');
         sub.className = 'subcase mx-set-sub';
         sub.dataset.setName = setName;
 
         const subHead = document.createElement('div');
-        subHead.className = 'subcase-head open';
-        subHead.innerHTML = `<span class="arrow">▸</span><h3>${setName}</h3><span class="sc-frac">${list.length}</span>`;
+        subHead.className = 'subcase-head';
+        subHead.innerHTML = `<span class="arrow">▸</span><h3>${setName}</h3><span class="sc-frac">${totalInSet}</span>`;
 
         const subList = document.createElement('div');
-        subList.className = 'mx-set-rows';
-        list.forEach(r => subList.appendChild(r));
+        subList.className = 'mx-set-rows hidden';
+
+        subMap.forEach((list, subName) => {
+          const leaf = document.createElement('div');
+          leaf.className = 'mx-subcase-leaf';
+
+          const leafHead = document.createElement('div');
+          leafHead.className = 'mx-leaf-head';
+          leafHead.innerHTML = `<span class="arrow">▸</span><span>${subName}</span><span class="sc-frac">${list.length}</span>`;
+
+          const leafBody = document.createElement('div');
+          leafBody.className = 'mx-leaf-rows hidden';
+          list.forEach(r => leafBody.appendChild(r));
+
+          leafHead.onclick = () => {
+            const open = leafHead.classList.toggle('open');
+            leafBody.classList.toggle('hidden', !open);
+          };
+
+          leaf.append(leafHead, leafBody);
+          subList.appendChild(leaf);
+        });
 
         subHead.onclick = () => {
           const open = subHead.classList.toggle('open');
@@ -519,13 +549,12 @@ body::before{background:var(--surface)!important;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
 
-.account{gap:8px!important;align-items:center!important;}
+.account{gap:10px!important;align-items:center!important;}
 .account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;height:38px!important;padding:0 16px!important;font-size:13px!important;font-weight:700!important;border-radius:10px!important;}
-.account .mx-btn-primary{background:var(--accent)!important;color:var(--accent-text)!important;border-color:var(--accent)!important;}
-.account .mx-btn-rank{border-color:#d97706!important;background:color-mix(in srgb,#f59e0b 14%,var(--surface2))!important;}
-.mx-wca-pair{display:inline-flex;align-items:center;gap:6px;}
-.account .q,
-.mx-wca-pair #why{display:grid!important;place-items:center!important;width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;padding:0!important;margin:0!important;border-radius:10px!important;line-height:1!important;font-size:14px!important;}
+.mx-wca-pair{display:inline-flex;align-items:center;gap:0!important;border-radius:999px;overflow:hidden;border:1px solid var(--accent);background:var(--accent);}
+.mx-wca-pair #in.mx-btn-primary{border:none!important;border-radius:0!important;background:var(--accent)!important;color:var(--accent-text)!important;padding:0 16px 0 18px!important;height:36px!important;}
+.mx-wca-pair #why.mx-q-circle{border:none!important;border-left:1px solid rgba(0,0,0,.18)!important;border-radius:999px!important;width:36px!important;min-width:36px!important;height:36px!important;flex:0 0 36px!important;padding:0!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;font-size:14px!important;font-weight:800!important;background:var(--surface2)!important;color:var(--text)!important;}
+.account .mx-btn-rank{border-color:#f59e0b!important;color:#fde68a!important;background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(180,83,9,.18))!important;box-shadow:0 0 0 1px rgba(245,158,11,.25);}
 
 .learn, .mx-reset{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .learn.on{background:var(--green);border-color:var(--green);color:#06210d;}
@@ -542,6 +571,12 @@ body::before{background:var(--surface)!important;}
 .mx-filter-chip i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.35);}
 .mx-filter-chip.active,.mx-set-chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
 .mx-set-rows{padding:0 10px 10px;}
+.mx-subcase-leaf{margin:6px 0;border:1px solid var(--border);border-radius:10px;background:var(--surface2);overflow:hidden;}
+.mx-leaf-head{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;user-select:none;}
+.mx-leaf-head .arrow{transition:transform .15s ease;font-size:11px;}
+.mx-leaf-head.open .arrow{transform:rotate(90deg);}
+.mx-leaf-head .sc-frac{margin-left:auto;color:var(--muted);font-size:11.5px;}
+.mx-leaf-rows{padding:0 8px 8px;}
 
 .mx-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);}
 .mx-toast button{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
