@@ -5,9 +5,9 @@
     [0, 'Novato', 'Novice', '#9ca3af', '#4b5563'],
     [40, 'Principiante', 'Beginner', '#22c55e', '#15803d'],
     [100, 'Entusiasta', 'Enthusiast', '#38bdf8', '#0369a1'],
-    [200, 'Pro', 'Pro', '#d97706', '#b45309'],
-    [400, 'Conocedor', 'Connoisseur', '#94a3b8', '#334155'],
-    [700, 'Loco de los algoritmos', 'Alg maniac', '#f59e0b', '#92400e']
+    [200, 'Pro', 'Pro', '#f59e0b', '#b45309'],
+    [400, 'Maestro', 'Master', '#cbd5e1', '#334155'],
+    [700, 'Loco de los algoritmos', 'Alg maniac', '#fbbf24', '#92400e']
   ];
 
   const pctText = (a, b) => {
@@ -18,6 +18,7 @@
 
   let lastBackup = null;
   let toastTimer = null;
+  let rankPopoverOpen = false;
 
   function showToast(msg, canUndo = false){
     let el = document.getElementById('mxToast');
@@ -325,10 +326,13 @@
     const adj = colorAdjName(colorKey);
     return `<div class="mx-empty-color-hint">` +
       `<i style="background:var(--${colorKey})"></i>` +
-      `<span>${L(
-        `Puedes agregar un caso presionando el botón <strong>${adj}</strong> (<strong>${labelStr}</strong>).`,
-        `You can add a case by pressing the <strong>${adj}</strong> button (<strong>${labelStr}</strong>).`
-      )}</span>` +
+      `<div>` +
+        `<strong>${L('Aún no hay casos en esta categoría.', 'No cases in this category yet.')}</strong> ` +
+        `<span>${L(
+          `Ve a <b>Todos los casos</b> y selecciona el botón <b>${adj}</b> (<em>${labelStr}</em>) en el algoritmo que quieras guardar aquí —por ejemplo, el que uses siempre o el único que te sepas.`,
+          `Go to <b>All cases</b> and press the <b>${adj}</b> button (<em>${labelStr}</em>) on the algorithm you want to save here —for example, your go-to alg or the only one you know.`
+        )}</span>` +
+      `</div>` +
     `</div>`;
   }
 
@@ -518,7 +522,19 @@
       if(frac) frac.textContent = String(colorTotal);
     });
 
-    let emptyOverview = cv.querySelector('.mx-colors-empty-overview');
+    let activeEmptyCard = cv.querySelector('.mx-active-color-empty');
+    if(activeColorFilter !== 'all' && !anyVisible){
+      if(!activeEmptyCard){
+        activeEmptyCard = document.createElement('div');
+        activeEmptyCard.className = 'mx-colors-empty-overview mx-active-color-empty';
+        cv.appendChild(activeEmptyCard);
+      }
+      activeEmptyCard.innerHTML = emptyColorHintHtml(activeColorFilter);
+    } else if(activeEmptyCard){
+      activeEmptyCard.remove();
+    }
+
+    let emptyOverview = cv.querySelector('.mx-colors-empty-overview:not(.mx-active-color-empty)');
     if(activeColorFilter === 'all' && !anyVisible){
       if(!emptyOverview){
         emptyOverview = document.createElement('div');
@@ -534,6 +550,23 @@
     }
   }
 
+  function rankGuideHtml(n, activeIndex, isLight){
+    const rows = RANKS.map(([min, es, en, darkCol, lightCol], idx) => {
+      const col = isLight ? lightCol : darkCol;
+      const isCurrent = idx === activeIndex;
+      const isDone = n >= min;
+      return `<div class="mx-rank-row ${isCurrent ? 'current' : ''} ${isDone ? 'done' : ''}">` +
+        `<i style="background:${col}"></i>` +
+        `<span class="mx-rank-name">${L(es, en)}</span>` +
+        `<span class="mx-rank-min">${min}+</span>` +
+      `</div>`;
+    }).join('');
+    return `<div class="mx-rank-popover ${rankPopoverOpen ? '' : 'hidden'}" role="dialog" aria-label="${L('Guía de rangos', 'Rank guide')}">` +
+      `<div class="mx-rank-pop-title">${L('Rangos por algoritmos', 'Ranks by algorithms')}</div>` +
+      rows +
+    `</div>`;
+  }
+
   const titleRow = document.querySelector('header .title-row');
   if(titleRow && !document.getElementById('themeToggleBtn')){
     const b = document.createElement('button');
@@ -544,6 +577,7 @@
       theme = theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem(THEME_KEY, theme);
       applyTheme();
+      if(typeof renderTopStats === 'function') renderTopStats();
     };
     titleRow.appendChild(b);
   }
@@ -578,28 +612,44 @@
         const [min, es, en, darkCol, lightCol] = RANKS[i];
         const col = isLight ? lightCol : darkCol;
         const next = RANKS[i + 1];
-        extra = `<div class="value" style="color:${col}">${n} · ${L(es, en)}</div>${bar(next ? (100 * (n - min)) / (next[0] - min) : 100, col)}
-          <small>${next ? L(`Te faltan ${next[0] - n} para ${next[1]}`, `${next[0] - n} more to reach ${next[2]}`) : L('Rango máximo', 'Highest rank')}${altTxt}</small>`;
+        const nextMsg = next
+          ? L(`Te faltan ${next[0] - n} para ${next[1]}`, `${next[0] - n} more to reach ${next[2]}`)
+          : L('Rango máximo', 'Highest rank');
+        extra = `<div class="value" style="color:${col}">${n} · ${L(es, en)}</div>` +
+          `<div class="mx-bar-with-arrow">${bar(next ? (100 * (n - min)) / (next[0] - min) : 100, col)}` +
+          `<button type="button" class="mx-rank-arrow ${rankPopoverOpen ? 'open' : ''}" aria-expanded="${rankPopoverOpen}" title="${L('Ver rangos', 'View ranks')}">▸</button></div>` +
+          `<small>${nextMsg}${altTxt}</small>` +
+          rankGuideHtml(n, i, isLight);
       } else {
         const q = s.totalVariants ? (100 * n) / s.totalVariants : 0;
         extra = `<div class="value">${n}</div>${bar(q, typeof barColor === 'function' ? barColor(Math.round(q)) : '#22c55e')}<small>${pctText(n, s.totalVariants)} ${L('de los casos de tu meta', 'of your goal cases')}${altTxt}</small>`;
       }
-      return `<button type="button" class="panel ${currentScope === scope ? 'active' : ''}" data-scope="${scope}" aria-pressed="${currentScope === scope}">
+      return `<div class="panel ${currentScope === scope ? 'active' : ''}" data-scope="${scope}" role="button" tabindex="0" aria-pressed="${currentScope === scope}">
         <div class="panel-title">${scope === 'goal' ? L('Mi meta', 'My goal') : L('Todo 2x2', 'All 2x2')}</div>
         <div class="stats-grid">
           <div class="stat-card"><div class="label">${L('Casos aprendidos', 'Cases learned')}</div>
             <div class="value">${s.learnedVariants}/${s.totalVariants}</div>${bar(p, typeof barColor === 'function' ? barColor(Math.round(p)) : '#22c55e')}<small>${pctText(s.learnedVariants, s.totalVariants)}</small></div>
-          <div class="stat-card"><div class="label">${L('Algoritmos conocidos', 'Algorithms known')}</div>${extra}</div>
-        </div></button>`;
+          <div class="stat-card mx-rank-card"><div class="label">${L('Algoritmos conocidos', 'Algorithms known')}</div>${extra}</div>
+        </div></div>`;
     }).join('');
 
     panels.querySelectorAll('.panel').forEach(el => {
-      el.onclick = () => {
+      el.onclick = e => {
+        if(e.target.closest('.mx-rank-arrow') || e.target.closest('.mx-rank-popover')) return;
         currentScope = el.dataset.scope;
         document.querySelectorAll('.scope-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === currentScope));
         if(typeof renderAll === 'function') renderAll();
       };
     });
+
+    const arrowBtn = panels.querySelector('.mx-rank-arrow');
+    if(arrowBtn){
+      arrowBtn.onclick = e => {
+        e.stopPropagation();
+        rankPopoverOpen = !rankPopoverOpen;
+        renderTopStats();
+      };
+    }
 
     const noteEl = document.getElementById('statsNote');
     if(noteEl){
@@ -612,6 +662,20 @@
     groupAccountButtons();
     applyTheme();
   };
+
+  document.addEventListener('click', e => {
+    if(!rankPopoverOpen) return;
+    if(!e.target.closest('.mx-rank-card')){
+      rankPopoverOpen = false;
+      const pop = panels.querySelector('.mx-rank-popover');
+      const btn = panels.querySelector('.mx-rank-arrow');
+      if(pop) pop.classList.add('hidden');
+      if(btn){
+        btn.classList.remove('open');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+  });
 
   if(typeof renderColorsView === 'function'){
     const baseColors = renderColorsView;
@@ -635,11 +699,25 @@
 body::before{background:var(--surface)!important;}
 .stats-box, .scope-toggle{display:none!important;}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
-button.panel{display:block;width:100%;text-align:left;color:var(--text);font:inherit;border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
-button.panel.active{border:2px solid var(--accent);padding:7px;}
+div.panel{display:block;width:100%;text-align:left;color:var(--text);font:inherit;border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
+div.panel.active{border:2px solid var(--accent);padding:7px;}
 .panel-title{font-size:13px;font-weight:800;margin-bottom:6px;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
+
+.mx-rank-card{position:relative;overflow:visible;}
+.mx-bar-with-arrow{display:flex;align-items:center;gap:6px;}
+.mx-bar-with-arrow .bar-track{flex:1;}
+.mx-rank-arrow{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;width:24px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;cursor:pointer;padding:0;flex-shrink:0;transition:transform .15s ease,background .15s ease;}
+.mx-rank-arrow.open{transform:rotate(90deg);background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
+.mx-rank-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:80;min-width:215px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);box-shadow:0 12px 28px rgba(0,0,0,.35);text-align:left;cursor:default;}
+.mx-rank-pop-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.35px;color:var(--muted);margin-bottom:6px;}
+.mx-rank-row{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;font-size:12px;opacity:.75;}
+.mx-rank-row.done{opacity:1;}
+.mx-rank-row.current{background:var(--surface2);font-weight:800;outline:1px solid var(--border);}
+.mx-rank-row i{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.mx-rank-name{flex:1;}
+.mx-rank-min{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:var(--muted);}
 
 .account{gap:12px!important;align-items:center!important;justify-content:flex-start!important;}
 .account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;height:38px!important;padding:0 16px!important;font-size:13px!important;font-weight:700!important;border-radius:11px!important;transition:transform .12s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease!important;}
@@ -678,8 +756,8 @@ header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!imp
 .mx-leaf-head .sc-frac{margin-left:auto;color:var(--muted);font-size:11.5px;}
 .mx-leaf-rows{padding:0 8px 8px;}
 
-.mx-empty-color-hint{display:flex;align-items:center;gap:10px;padding:12px 14px;margin:6px 0;border-radius:10px;border:1px dashed var(--border);background:var(--surface2);color:var(--muted);font-size:12.5px;line-height:1.4;}
-.mx-empty-color-hint i{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(0,0,0,.25);}
+.mx-empty-color-hint{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:6px 0;border-radius:10px;border:1px dashed var(--border);background:var(--surface2);color:var(--muted);font-size:12.5px;line-height:1.45;}
+.mx-empty-color-hint i{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:3px;border:1px solid rgba(0,0,0,.25);}
 .mx-empty-color-hint strong{color:var(--text);}
 .mx-colors-empty-overview{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
 .mx-empty-title{font-size:13.5px;font-weight:700;color:var(--text);margin-bottom:2px;}
