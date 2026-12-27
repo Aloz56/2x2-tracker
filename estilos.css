@@ -112,25 +112,52 @@ footer .credit{font-size:10.5px; opacity:.85;}
 .person{cursor:pointer;}
 .swatch{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px;}
 
-/* Barra de rango (Pro) con contraste en ambos temas */
-.panel[data-scope="all"] .stat-card:last-child .bar-fill{
-  background:#f59e0b !important;
-}
-:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .bar-fill{
+/* Contraste uniforme para rangos claros (Pro / Conocedor) en ambos temas */
+.panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="e5e7eb"],
+.panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="cbd5e1"]{
   background:#d97706 !important;
 }
+.panel[data-scope="all"] .stat-card:last-child .value[style*="e5e7eb"],
+.panel[data-scope="all"] .stat-card:last-child .value[style*="cbd5e1"]{
+  color:#d97706 !important;
+  -webkit-text-fill-color:#d97706 !important;
+}
 
-/* Tema claro: contraste para Ranking, rango, nombres de sets y dots/filas */
+/* Contraste extra en tema claro para rangos vivos (Principiante, Entusiasta, Loco) */
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="22c55e"]{
+  background:#15803d !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value[style*="22c55e"]{
+  color:#15803d !important;
+  -webkit-text-fill-color:#15803d !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="38bdf8"]{
+  background:#0369a1 !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value[style*="38bdf8"]{
+  color:#0369a1 !important;
+  -webkit-text-fill-color:#0369a1 !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="f59e0b"]{
+  background:#b45309 !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value[style*="f59e0b"]{
+  color:#b45309 !important;
+  -webkit-text-fill-color:#b45309 !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .bar-fill[style*="9ca3af"]{
+  background:#4b5563 !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value[style*="9ca3af"]{
+  color:#374151 !important;
+  -webkit-text-fill-color:#374151 !important;
+}
+
+/* Tema claro: contraste para Ranking, nombres de sets y dots/filas */
 :root[data-theme="light"] .case-chip .cname,
 :root[data-theme="light"] .case-chip [class*="name"],
 :root[data-theme="light"] .case-chip strong{
   color:#0f172a !important;
-}
-:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value,
-:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value *{
-  color:#92400e !important;
-  -webkit-text-fill-color:#92400e !important;
-  text-shadow:none !important;
 }
 :root[data-theme="light"] .account .mx-btn-rank{
   color:#451a03 !important;
