@@ -246,48 +246,35 @@
   let activeColorFilter = 'all';
   let activeSetFilter = 'all';
 
+  function extractRowSet(row){
+    const txt = (row.textContent || '').trim();
+    const m = txt.match(/^([^:]+?)\s*·/);
+    if(m) return m[1].trim();
+    const colon = txt.indexOf(':');
+    return colon > 0 ? txt.slice(0, colon).trim() : '';
+  }
+
+  function buildColorSetIndex(){
+    const byColorSets = { all: new Set() };
+    if(typeof COLOR_META === 'undefined' || typeof CASES === 'undefined' || typeof colors === 'undefined') return byColorSets;
+    COLOR_META.forEach(cm => { byColorSets[cm.key] = new Set(); });
+    CASES.forEach(c => c.subcases.forEach(sc => sc.variants.forEach(v => v.algs.forEach(a => {
+      const col = colors[a.id];
+      if(col && byColorSets[col]){
+        byColorSets[col].add(c.case);
+        byColorSets.all.add(c.case);
+      }
+    }))));
+    return byColorSets;
+  }
+
   function enhanceColorsView(){
     const cv = document.getElementById('colorsView');
     if(!cv || typeof COLOR_META === 'undefined' || typeof CASES === 'undefined') return;
 
-    const setsInMarks = new Set();
-    CASES.forEach(c => c.subcases.forEach(sc => sc.variants.forEach(v => v.algs.forEach(a => {
-      if(colors && colors[a.id]) setsInMarks.add(c.case);
-    }))));
+    const index = buildColorSetIndex();
 
-    let filterBar = cv.querySelector('.mx-color-filter');
-    if(!filterBar){
-      filterBar = document.createElement('div');
-      filterBar.className = 'mx-color-filter';
-      cv.prepend(filterBar);
-    }
-
-    const setOptions = ['all', ...Array.from(setsInMarks)];
-    if(!setOptions.includes(activeSetFilter)) activeSetFilter = 'all';
-
-    filterBar.innerHTML =
-      `<button type="button" class="mx-filter-chip ${activeColorFilter === 'all' ? 'active' : ''}" data-key="all">${L('All', 'Todos')}</button>` +
-      COLOR_META.map(cm =>
-        `<button type="button" class="mx-filter-chip ${activeColorFilter === cm.key ? 'active' : ''}" data-key="${cm.key}"><i style="background:var(--${cm.key})"></i>${typeof t === 'function' ? t(cm.labelKey) : cm.key}</button>`
-      ).join('') +
-      `<select class="mx-set-select" aria-label="${L('Filter by set', 'Filtrar por set')}">` +
-        setOptions.map(s => `<option value="${s}" ${activeSetFilter === s ? 'selected' : ''}>${s === 'all' ? L('All sets', 'Todos los sets') : s}</option>`).join('') +
-      `</select>`;
-
-    filterBar.onclick = e => {
-      const btn = e.target.closest('.mx-filter-chip');
-      if(!btn) return;
-      activeColorFilter = btn.dataset.key;
-      applyColorFilter();
-    };
-    const sel = filterBar.querySelector('.mx-set-select');
-    if(sel){
-      sel.onchange = () => {
-        activeSetFilter = sel.value;
-        applyColorFilter();
-      };
-    }
-
+    // Convertir secciones de color en acordeones y agrupar sus filas por set
     const sections = Array.from(cv.querySelectorAll(':scope > section.case-section'));
     sections.forEach((sec, idx) => {
       const title = sec.querySelector('.case-title');
@@ -295,6 +282,37 @@
       if(!title || !body) return;
       const keyMatch = COLOR_META.find(cm => title.textContent.includes(typeof t === 'function' ? t(cm.labelKey) : cm.key));
       const colorKey = keyMatch ? keyMatch.key : 'other';
+
+      const rows = Array.from(body.querySelectorAll('.valg-row'));
+      const grouped = new Map();
+      rows.forEach(r => {
+        const setName = extractRowSet(r) || L('Other', 'Otro');
+        if(!grouped.has(setName)) grouped.set(setName, []);
+        grouped.get(setName).push(r);
+      });
+
+      const groupedWrap = document.createElement('div');
+      groupedWrap.className = 'mx-set-groups';
+      grouped.forEach((list, setName) => {
+        const subDet = document.createElement('details');
+        subDet.className = 'mx-set-acc';
+        subDet.dataset.setName = setName;
+        subDet.open = true;
+
+        const subSum = document.createElement('summary');
+        subSum.className = 'mx-set-summary';
+        subSum.innerHTML = `<span>${setName}</span><span class="mx-set-count">${list.length}</span>`;
+
+        const subBody = document.createElement('div');
+        subBody.className = 'mx-set-body';
+        list.forEach(r => subBody.appendChild(r));
+
+        subDet.append(subSum, subBody);
+        groupedWrap.appendChild(subDet);
+      });
+
+      body.innerHTML = '';
+      body.appendChild(groupedWrap);
 
       const details = document.createElement('details');
       details.className = 'mx-color-acc';
@@ -313,29 +331,99 @@
       sec.replaceWith(details);
     });
 
+    renderColorFilterBar(index);
     applyColorFilter();
+  }
+
+  function renderColorFilterBar(index){
+    const cv = document.getElementById('colorsView');
+    if(!cv || typeof COLOR_META === 'undefined') return;
+
+    let filterBar = cv.querySelector('.mx-color-filter');
+    if(!filterBar){
+      filterBar = document.createElement('div');
+      filterBar.className = 'mx-color-filter';
+      cv.prepend(filterBar);
+    }
+
+    const validSets = Array.from(index[activeColorFilter] || index.all || []);
+    if(activeSetFilter !== 'all' && !validSets.includes(activeSetFilter)){
+      activeSetFilter = 'all';
+    }
+
+    filterBar.innerHTML =
+      `<div class="mx-filter-row">` +
+        `<button type="button" class="mx-filter-chip ${activeColorFilter === 'all' ? 'active' : ''}" data-key="all">${L('All', 'Todos')}</button>` +
+        COLOR_META.map(cm =>
+          `<button type="button" class="mx-filter-chip ${activeColorFilter === cm.key ? 'active' : ''}" data-key="${cm.key}"><i style="background:var(--${cm.key})"></i>${typeof t === 'function' ? t(cm.labelKey) : cm.key}</button>`
+        ).join('') +
+      `</div>` +
+      `<div class="mx-set-row">` +
+        `<button type="button" class="mx-set-chip ${activeSetFilter === 'all' ? 'active' : ''}" data-set="all">${L('All sets', 'Todos los sets')}</button>` +
+        validSets.map(s =>
+          `<button type="button" class="mx-set-chip ${activeSetFilter === s ? 'active' : ''}" data-set="${s}">${s}</button>`
+        ).join('') +
+        `<select class="mx-set-select" aria-label="${L('Filter by set', 'Filtrar por set')}">` +
+          `<option value="all" ${activeSetFilter === 'all' ? 'selected' : ''}>${L('All sets', 'Todos los sets')}</option>` +
+          validSets.map(s => `<option value="${s}" ${activeSetFilter === s ? 'selected' : ''}>${s}</option>`).join('') +
+        `</select>` +
+      `</div>`;
+
+    filterBar.querySelectorAll('.mx-filter-chip').forEach(btn => {
+      btn.onclick = () => {
+        activeColorFilter = btn.dataset.key;
+        renderColorFilterBar(buildColorSetIndex());
+        applyColorFilter();
+      };
+    });
+
+    filterBar.querySelectorAll('.mx-set-chip').forEach(btn => {
+      btn.onclick = () => {
+        activeSetFilter = btn.dataset.set;
+        applyColorFilter();
+      };
+    });
+
+    const sel = filterBar.querySelector('.mx-set-select');
+    if(sel){
+      sel.onchange = () => {
+        activeSetFilter = sel.value;
+        applyColorFilter();
+      };
+    }
   }
 
   function applyColorFilter(){
     const cv = document.getElementById('colorsView');
     if(!cv) return;
+
     cv.querySelectorAll('.mx-filter-chip').forEach(b => {
       b.classList.toggle('active', b.dataset.key === activeColorFilter);
     });
+    cv.querySelectorAll('.mx-set-chip').forEach(b => {
+      b.classList.toggle('active', b.dataset.set === activeSetFilter);
+    });
+    const sel = cv.querySelector('.mx-set-select');
+    if(sel) sel.value = activeSetFilter;
+
     cv.querySelectorAll(':scope > details.mx-color-acc').forEach(d => {
-      const rows = Array.from(d.querySelectorAll('.valg-row'));
-      let visibleCount = 0;
-      rows.forEach(r => {
-        const txt = r.textContent || '';
-        const matchSet = activeSetFilter === 'all' || txt.includes(activeSetFilter + ' ·') || txt.startsWith(activeSetFilter + ':');
-        r.classList.toggle('hidden', !matchSet);
-        if(matchSet) visibleCount += 1;
+      const colorMatch = activeColorFilter === 'all' || d.dataset.colorKey === activeColorFilter;
+      let colorTotal = 0;
+
+      d.querySelectorAll('.mx-set-acc').forEach(subDet => {
+        const setName = subDet.dataset.setName || '';
+        const setMatch = activeSetFilter === 'all' || setName === activeSetFilter;
+        const rows = Array.from(subDet.querySelectorAll('.valg-row'));
+        const showSub = colorMatch && setMatch && rows.length > 0;
+        subDet.classList.toggle('hidden', !showSub);
+        if(showSub) colorTotal += rows.length;
+        const cnt = subDet.querySelector('.mx-set-count');
+        if(cnt) cnt.textContent = String(rows.length);
       });
-      const matchColor = activeColorFilter === 'all' || d.dataset.colorKey === activeColorFilter;
-      const shouldShow = matchColor && visibleCount > 0;
-      d.classList.toggle('hidden', !shouldShow);
+
+      d.classList.toggle('hidden', !colorMatch || colorTotal === 0);
       const frac = d.querySelector('.cfrac2');
-      if(frac) frac.textContent = String(visibleCount);
+      if(frac) frac.textContent = String(colorTotal);
     });
   }
 
@@ -448,15 +536,21 @@ body::before{background:var(--surface)!important;}
 .case-title .cfrac2{white-space:nowrap;}
 .scope-btn,.view-tab,.learn,.case-chip{user-select:none;}
 
-.mx-color-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;}
-.mx-filter-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;}
+.mx-color-filter{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}
+.mx-filter-row,.mx-set-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.mx-filter-chip,.mx-set-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;}
 .mx-filter-chip i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.35);}
-.mx-filter-chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
+.mx-filter-chip.active,.mx-set-chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
 .mx-set-select{margin-left:auto;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;}
 .mx-color-acc{border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:10px;overflow:hidden;}
 .mx-color-summary{display:flex;align-items:center;gap:8px;padding:13px 14px;font-weight:800;font-size:15px;cursor:pointer;list-style:none;user-select:none;}
 .mx-color-summary .cfrac2{margin-left:auto;font-size:12px;color:var(--muted);}
 .mx-color-body{padding:0 10px 10px;}
+.mx-set-groups{display:flex;flex-direction:column;gap:8px;}
+.mx-set-acc{border:1px solid var(--border);border-radius:10px;background:var(--surface2);overflow:hidden;}
+.mx-set-summary{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;list-style:none;user-select:none;}
+.mx-set-count{font-size:11.5px;color:var(--muted);}
+.mx-set-body{padding:0 6px 6px;}
 
 .mx-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);}
 .mx-toast button{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
