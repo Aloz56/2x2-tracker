@@ -143,11 +143,16 @@ function esc(s){ const d=document.createElement('div'); d.textContent=s; return 
 function slug(s){ return s.replace(/[^a-zA-Z0-9]+/g,'-'); }
 
 function renderTopStats(){
+  const learnedEl = document.getElementById('learnedValue');
+  const noteEl = document.getElementById('statsNote');
+  if(noteEl) noteEl.textContent = t('statsNote');
+  if(!learnedEl) return;
+
   const caseArr = scopedCases(currentScope);
   const {totalVariants, learnedVariants, totalKnownAlgs} = statsForCases(caseArr);
   const learnedPct = totalVariants ? Math.round(100*learnedVariants/totalVariants) : 0;
 
-  document.getElementById('learnedValue').textContent = `${learnedVariants}/${totalVariants}`;
+  learnedEl.textContent = `${learnedVariants}/${totalVariants}`;
   document.getElementById('learnedBar').style.width = Math.min(learnedPct,100)+'%';
   document.getElementById('learnedBar').style.background = barColor(learnedPct);
 
@@ -170,7 +175,6 @@ function renderTopStats(){
     totalBar.style.width = Math.min(totalPct,100)+'%';
     totalBar.style.background = barColor(totalPct);
   }
-  document.getElementById('statsNote').textContent = t('statsNote');
 }
 
 function renderBreakdown(){
