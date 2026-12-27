@@ -272,7 +272,7 @@
     if(!acc || acc.dataset.mxWatched) return;
     acc.dataset.mxWatched = '1';
     const obs = new MutationObserver(() => groupAccountButtons());
-    obs.observe(acc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    obs.observe(acc, { childList: true, subtree: true });
   }
 
   let activeColorFilter = 'all';
@@ -497,7 +497,10 @@
   const panels = document.createElement('div');
   panels.className = 'panels';
   const oldStatsBox = document.querySelector('.stats-box');
-  if(oldStatsBox) oldStatsBox.replaceWith(panels);
+  if(oldStatsBox){
+    oldStatsBox.classList.add('hidden');
+    oldStatsBox.after(panels);
+  }
 
   const bar = (pct, color) => `<div class="bar-track"><div class="bar-fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>`;
 
@@ -568,6 +571,7 @@
   --accent:#1f2937!important; --accent-text:#f8fafc!important;
 }
 body::before{background:var(--surface)!important;}
+.stats-box, .scope-toggle{display:none!important;}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
 .panel{border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
 .panel.active{border:2px solid var(--accent);padding:7px;}
@@ -575,7 +579,7 @@ body::before{background:var(--surface)!important;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
 
-.account{gap:12px!important;align-items:center!important;}
+.account{gap:12px!important;align-items:center!important;justify-content:flex-start!important;}
 .account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;height:38px!important;padding:0 16px!important;font-size:13px!important;font-weight:700!important;border-radius:11px!important;transition:transform .12s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease!important;}
 .account button:hover{transform:translateY(-1px);}
 .mx-wca-pair{display:inline-flex;align-items:center;gap:0!important;}
@@ -625,5 +629,6 @@ body::before{background:var(--surface)!important;}
   watchAccount();
   applyTheme();
   if(typeof renderAll === 'function') renderAll();
+  if(typeof drawLogo === 'function') drawLogo();
   enhanceColorsView();
 })();
