@@ -2,12 +2,12 @@
   const L = (es, en) => (typeof lang !== 'undefined' && lang === 'en' ? en : es);
   const THEME_KEY = 'tracker_2x2_theme';
   const RANKS = [
-    [0, 'Novato', 'Novice', '#9ca3af'],
-    [40, 'Principiante', 'Beginner', '#22c55e'],
-    [100, 'Entusiasta', 'Enthusiast', '#38bdf8'],
-    [200, 'Pro', 'Pro', '#e5e7eb'],
-    [400, 'Conocedor', 'Connoisseur', '#cbd5e1'],
-    [700, 'Loco de los algoritmos', 'Alg maniac', '#f59e0b']
+    [0, 'Novato', 'Novice', '#9ca3af', '#4b5563'],
+    [40, 'Principiante', 'Beginner', '#22c55e', '#15803d'],
+    [100, 'Entusiasta', 'Enthusiast', '#38bdf8', '#0369a1'],
+    [200, 'Pro', 'Pro', '#d97706', '#b45309'],
+    [400, 'Conocedor', 'Connoisseur', '#94a3b8', '#334155'],
+    [700, 'Loco de los algoritmos', 'Alg maniac', '#f59e0b', '#92400e']
   ];
 
   const pctText = (a, b) => {
@@ -307,6 +307,31 @@
     return byColorSets;
   }
 
+  function colorAdjName(colorKey){
+    const map = {
+      green:  ['verde', 'green'],
+      cyan:   ['celeste', 'cyan'],
+      orange: ['naranja', 'orange'],
+      red:    ['rojo', 'red'],
+      unique: ['morado', 'purple']
+    };
+    const pair = map[colorKey] || [colorKey, colorKey];
+    return L(pair[0], pair[1]);
+  }
+
+  function emptyColorHintHtml(colorKey){
+    const cm = Array.isArray(COLOR_META) ? COLOR_META.find(x => x.key === colorKey) : null;
+    const labelStr = cm && typeof t === 'function' ? t(cm.labelKey) : colorKey;
+    const adj = colorAdjName(colorKey);
+    return `<div class="mx-empty-color-hint">` +
+      `<i style="background:var(--${colorKey})"></i>` +
+      `<span>${L(
+        `Puedes agregar un caso presionando el botón <strong>${adj}</strong> (<strong>${labelStr}</strong>).`,
+        `You can add a case by pressing the <strong>${adj}</strong> button (<strong>${labelStr}</strong>).`
+      )}</span>` +
+    `</div>`;
+  }
+
   function enhanceColorsView(){
     const cv = document.getElementById('colorsView');
     if(!cv || typeof COLOR_META === 'undefined' || typeof CASES === 'undefined') return;
@@ -389,6 +414,10 @@
         secBody.appendChild(sub);
       });
 
+      if(rows.length === 0 && colorKey !== 'other'){
+        secBody.insertAdjacentHTML('beforeend', emptyColorHintHtml(colorKey));
+      }
+
       head.onclick = () => {
         const open = head.classList.toggle('open');
         secBody.classList.toggle('hidden', !open);
@@ -459,8 +488,11 @@
       b.classList.toggle('active', b.dataset.set === activeSetFilter);
     });
 
+    let anyVisible = false;
+
     cv.querySelectorAll(':scope > section.mx-color-section').forEach(sec => {
-      const colorMatch = activeColorFilter === 'all' || sec.dataset.colorKey === activeColorFilter;
+      const colorKey = sec.dataset.colorKey || '';
+      const colorMatch = activeColorFilter === 'all' || colorKey === activeColorFilter;
       let colorTotal = 0;
 
       sec.querySelectorAll('.mx-set-sub').forEach(sub => {
@@ -474,10 +506,32 @@
         if(cnt) cnt.textContent = String(rows.length);
       });
 
-      sec.classList.toggle('hidden', !colorMatch || colorTotal === 0);
+      const hint = sec.querySelector('.mx-empty-color-hint');
+      if(hint){
+        hint.classList.toggle('hidden', colorTotal > 0);
+      }
+
+      const showSec = colorMatch && (colorTotal > 0 || (activeColorFilter !== 'all' && Boolean(hint)));
+      sec.classList.toggle('hidden', !showSec);
+      if(showSec) anyVisible = true;
       const frac = sec.querySelector('.cfrac2');
       if(frac) frac.textContent = String(colorTotal);
     });
+
+    let emptyOverview = cv.querySelector('.mx-colors-empty-overview');
+    if(activeColorFilter === 'all' && !anyVisible){
+      if(!emptyOverview){
+        emptyOverview = document.createElement('div');
+        emptyOverview.className = 'mx-colors-empty-overview';
+        cv.appendChild(emptyOverview);
+      }
+      const keys = Array.isArray(COLOR_META) ? COLOR_META.map(cm => cm.key) : ['green','cyan','orange','red','unique'];
+      emptyOverview.innerHTML =
+        `<div class="mx-empty-title">${L('Aún no tienes casos marcados por color.', 'No color-coded cases yet.')}</div>` +
+        keys.map(k => emptyColorHintHtml(k)).join('');
+    } else if(emptyOverview){
+      emptyOverview.remove();
+    }
   }
 
   const titleRow = document.querySelector('header .title-row');
@@ -511,6 +565,7 @@
   const bar = (pct, color) => `<div class="bar-track"><div class="bar-fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>`;
 
   window.renderTopStats = function(){
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     panels.innerHTML = ['goal', 'all'].map(scope => {
       const s = statsForCases(typeof scopedCases === 'function' ? scopedCases(scope) : []);
       const p = s.totalVariants ? (100 * s.learnedVariants) / s.totalVariants : 0;
@@ -520,7 +575,8 @@
       if(scope === 'all'){
         let i = 0;
         while(RANKS[i + 1] && n >= RANKS[i + 1][0]) i++;
-        const [min, es, en, col] = RANKS[i];
+        const [min, es, en, darkCol, lightCol] = RANKS[i];
+        const col = isLight ? lightCol : darkCol;
         const next = RANKS[i + 1];
         extra = `<div class="value" style="color:${col}">${n} · ${L(es, en)}</div>${bar(next ? (100 * (n - min)) / (next[0] - min) : 100, col)}
           <small>${next ? L(`Te faltan ${next[0] - n} para ${next[1]}`, `${next[0] - n} more to reach ${next[2]}`) : L('Rango máximo', 'Highest rank')}${altTxt}</small>`;
@@ -622,12 +678,16 @@ header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!imp
 .mx-leaf-head .sc-frac{margin-left:auto;color:var(--muted);font-size:11.5px;}
 .mx-leaf-rows{padding:0 8px 8px;}
 
+.mx-empty-color-hint{display:flex;align-items:center;gap:10px;padding:12px 14px;margin:6px 0;border-radius:10px;border:1px dashed var(--border);background:var(--surface2);color:var(--muted);font-size:12.5px;line-height:1.4;}
+.mx-empty-color-hint i{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(0,0,0,.25);}
+.mx-empty-color-hint strong{color:var(--text);}
+.mx-colors-empty-overview{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
+.mx-empty-title{font-size:13.5px;font-weight:700;color:var(--text);margin-bottom:2px;}
+
 .mx-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);}
 .mx-toast button{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
 
-:root[data-theme="light"] .dot,
 :root[data-theme="light"] .legend i{border:2px solid #1e293b!important;box-sizing:border-box;}
-:root[data-theme="light"] .dot:not(.selected){background:#ffffff!important;}
 :root[data-theme="light"] .valg-row.marked{outline:1px solid rgba(15,23,42,.2);}
 
 #colorsView .color-thumb{width:46px!important;height:46px!important;border-radius:8px!important;}
