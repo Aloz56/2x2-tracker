@@ -623,7 +623,62 @@ body::before{background:var(--surface)!important;}
 :root[data-theme="light"] .legend i{border:2px solid #1e293b!important;box-sizing:border-box;}
 :root[data-theme="light"] .dot:not(.selected){background:#ffffff!important;}
 :root[data-theme="light"] .valg-row.marked{outline:1px solid rgba(15,23,42,.2);}
+
+/* Miniatura 2x2 y texto del algoritmo más legibles en "Mis colores" */
+#colorsView .color-thumb{width:46px!important;height:46px!important;border-radius:8px!important;}
+#colorsView .valg-text{font-size:13.5px!important;line-height:1.4!important;letter-spacing:0.01em;}
+#colorsView .valg-row{padding:8px 11px!important;gap:10px!important;}
+
+/* Botones rápidos de "Mi meta" / "Todo 2x2" junto a las pestañas */
+.mx-scope-pills{display:inline-flex;align-items:center;gap:4px;padding:3px;margin-left:8px;border-radius:12px;background:var(--surface);border:1px solid var(--border);vertical-align:middle;}
+.mx-scope-pill{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:700;padding:5px 11px;border-radius:9px;cursor:pointer;white-space:nowrap;}
+.mx-scope-pill.active{background:var(--accent);color:var(--accent-text);}
 </style>`);
+
+  (function addScopePills(){
+    const tabs = document.querySelector('header .view-tabs');
+    if(!tabs || document.getElementById('mxScopePills')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'mxScopePills';
+    wrap.className = 'mx-scope-pills';
+
+    const makePill = (scope, es, en) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mx-scope-pill';
+      b.dataset.scope = scope;
+      b.textContent = L(es, en);
+      b.onclick = () => {
+        if(typeof currentScope !== 'undefined') currentScope = scope;
+        syncScopePills();
+        if(typeof renderAll === 'function') renderAll();
+      };
+      return b;
+    };
+
+    const pillGoal = makePill('goal', 'Mi meta', 'My goal');
+    const pillAll  = makePill('all',  'Todo 2x2', 'All 2x2');
+    wrap.append(pillGoal, pillAll);
+    tabs.after(wrap);
+
+    function syncScopePills(){
+      const cur = (typeof currentScope !== 'undefined') ? currentScope : 'goal';
+      pillGoal.textContent = L('Mi meta', 'My goal');
+      pillAll.textContent  = L('Todo 2x2', 'All 2x2');
+      pillGoal.classList.toggle('active', cur === 'goal');
+      pillAll.classList.toggle('active',  cur === 'all');
+    }
+
+    if(typeof renderTopStats === 'function'){
+      const prevRenderTop = renderTopStats;
+      window.renderTopStats = function(){
+        prevRenderTop();
+        syncScopePills();
+      };
+    }
+    syncScopePills();
+  })();
 
   groupAccountButtons();
   watchAccount();
