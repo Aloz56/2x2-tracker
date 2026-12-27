@@ -105,12 +105,7 @@ function renderLegend(){
 function setColor(id, color){
   if(colors[id] === color){ delete colors[id]; } else { colors[id] = color; }
   saveJSON(STORE_KEY, colors);
-  
-document.head.insertAdjacentHTML('beforeend', `<style>
-.color-thumb{width:34px;height:34px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,0.04);flex-shrink:0;}
-</style>`);
-
-renderAll();
+  renderAll();
 }
 
 function dotHtml(algId){
@@ -389,6 +384,10 @@ document.getElementById('settingsModal').addEventListener('click', (e) => {
 
 renderAll();
 
+document.head.insertAdjacentHTML('beforeend', `<style>
+.color-thumb{width:34px;height:34px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,0.04);flex-shrink:0;}
+</style>`);
+
 // Logo: cubo 2x2 con una mezcla aleatoria válida (nueva en cada visita)
 function drawLogo(){
   const col=[['#ff8b1f','#e53935'],['#ffd60a','#ffffff'],['#1e6fe0','#22b14c']];
@@ -400,13 +399,13 @@ function drawLogo(){
   }
   const turn=(v,a)=>{const b=(a+1)%3,c=(a+2)%3,r=v.slice(); r[b]=v[c]; r[c]=-v[b]; return r;};
   const scrambleMoves=[];
-  const len = 9 + Math.floor(Math.random()*3); // 9 a 11 movimientos
+  const len = 9 + Math.floor(Math.random()*3);
   let lastAxis=-1;
   for(let m=0;m<len;m++){
     let a;
     do{ a=Math.floor(Math.random()*3); } while(a===lastAxis);
     lastAxis=a;
-    const times=1+Math.floor(Math.random()*3); // 1,2,3 giros
+    const times=1+Math.floor(Math.random()*3);
     const suffix = times===1 ? '' : (times===2 ? '2' : "'");
     scrambleMoves.push(faceNames[a]+suffix);
     for(let k=0;k<times;k++) st.forEach(x=>{ if(x.p[a]>0){ x.p=turn(x.p,a); x.n=turn(x.n,a); } });
@@ -418,10 +417,24 @@ function drawLogo(){
     return `<polygon points="${q.join(' ')}" fill="${x.c}" stroke="#111" stroke-width=".13" stroke-linejoin="round"/>`;
   }).join('');
   const scrambleText = scrambleMoves.join(' ');
-  document.getElementById('logo').innerHTML =
-    `<span style="display:inline-flex;align-items:center;gap:5px;">
+  const logoEl = document.getElementById('logo');
+  logoEl.style.position = 'relative';
+  logoEl.innerHTML =
+    `<span style="display:inline-flex;align-items:center;gap:6px;">
       <svg viewBox="-1.85 -2.1 3.7 4.2" width="42" height="48" aria-hidden="true">${polys}</svg>
-      <span title="${scrambleText}" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1.3px solid currentColor;font-size:11px;font-weight:700;cursor:help;opacity:.75;">!</span>
-    </span>`;
+      <button type="button" id="scrambleBtn" aria-label="Ver mezcla" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1.4px solid currentColor;background:transparent;color:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:0;">!</button>
+    </span>
+    <div id="scrambleBox" style="display:none;position:absolute;top:110%;left:0;z-index:50;background:#181b21;color:#eef1f5;border:1px solid #3a4150;border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4);">${scrambleText}</div>`;
+  const btn = document.getElementById('scrambleBtn');
+  const box = document.getElementById('scrambleBox');
+  const show = () => { box.style.display = 'block'; };
+  const hide = () => { box.style.display = 'none'; };
+  btn.addEventListener('mouseenter', show);
+  btn.addEventListener('mouseleave', hide);
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    box.style.display = box.style.display === 'block' ? 'none' : 'block';
+  });
+  document.addEventListener('click', hide, { once: true });
 }
 drawLogo();
