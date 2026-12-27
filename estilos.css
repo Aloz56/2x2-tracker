@@ -111,6 +111,3 @@ footer .credit{font-size:10.5px; opacity:.85;}
 .face{width:30px; height:30px; border-radius:50%; object-fit:cover; vertical-align:middle;}
 .person{cursor:pointer;}
 .swatch{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px;}
-```[cite: 11, 12, 13]
-
-Recuerda también subir el número de versión en `index.html` (por ejemplo `?v=8` en `estilos.css` y en los `<script>` del final) para que Brave no siga mostrando el CSS viejo en caché[cite: 14, 16, 17].
