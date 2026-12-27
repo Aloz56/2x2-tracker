@@ -230,11 +230,14 @@
     if(!acc) return;
     const inBtn = acc.querySelector('#in');
     const qBtn = acc.querySelector('#why');
-    if(inBtn && qBtn && !inBtn.closest('.mx-wca-pair')){
-      const pair = document.createElement('div');
-      pair.className = 'mx-wca-pair';
-      acc.insertBefore(pair, inBtn);
-      pair.append(inBtn, qBtn);
+    if(inBtn && qBtn){
+      if(!inBtn.closest('.mx-wca-pair')){
+        const pair = document.createElement('div');
+        pair.className = 'mx-wca-pair';
+        acc.insertBefore(pair, inBtn);
+        pair.append(inBtn, qBtn);
+      }
+      qBtn.textContent = '?';
     }
     const rankBtn = acc.querySelector('#rank');
     if(rankBtn){
@@ -274,7 +277,6 @@
 
     const index = buildColorSetIndex();
 
-    // Convertir secciones de color en acordeones y agrupar sus filas por set
     const sections = Array.from(cv.querySelectorAll(':scope > section.case-section'));
     sections.forEach((sec, idx) => {
       const title = sec.querySelector('.case-title');
@@ -291,44 +293,51 @@
         grouped.get(setName).push(r);
       });
 
-      const groupedWrap = document.createElement('div');
-      groupedWrap.className = 'mx-set-groups';
+      const secWrap = document.createElement('section');
+      secWrap.className = 'case-section mx-color-section';
+      secWrap.dataset.colorKey = colorKey;
+
+      const isOpen = idx === 0;
+      const head = document.createElement('div');
+      head.className = 'case-title' + (isOpen ? ' open' : '');
+      const rawDot = title.querySelector('i');
+      const dotHtmlStr = rawDot ? rawDot.outerHTML : '';
+      const labelText = COLOR_META.find(cm => cm.key === colorKey);
+      const labelStr = labelText && typeof t === 'function' ? t(labelText.labelKey) : colorKey;
+      head.innerHTML = `<span class="arrow">▸</span>${dotHtmlStr}<span>${labelStr}</span><span class="cfrac2">${rows.length}</span>`;
+
+      const secBody = document.createElement('div');
+      secBody.className = 'case-body' + (isOpen ? '' : ' hidden');
+
       grouped.forEach((list, setName) => {
-        const subDet = document.createElement('details');
-        subDet.className = 'mx-set-acc';
-        subDet.dataset.setName = setName;
-        subDet.open = true;
+        const sub = document.createElement('div');
+        sub.className = 'subcase mx-set-sub';
+        sub.dataset.setName = setName;
 
-        const subSum = document.createElement('summary');
-        subSum.className = 'mx-set-summary';
-        subSum.innerHTML = `<span>${setName}</span><span class="mx-set-count">${list.length}</span>`;
+        const subHead = document.createElement('div');
+        subHead.className = 'subcase-head open';
+        subHead.innerHTML = `<span class="arrow">▸</span><h3>${setName}</h3><span class="sc-frac">${list.length}</span>`;
 
-        const subBody = document.createElement('div');
-        subBody.className = 'mx-set-body';
-        list.forEach(r => subBody.appendChild(r));
+        const subList = document.createElement('div');
+        subList.className = 'mx-set-rows';
+        list.forEach(r => subList.appendChild(r));
 
-        subDet.append(subSum, subBody);
-        groupedWrap.appendChild(subDet);
+        subHead.onclick = () => {
+          const open = subHead.classList.toggle('open');
+          subList.classList.toggle('hidden', !open);
+        };
+
+        sub.append(subHead, subList);
+        secBody.appendChild(sub);
       });
 
-      body.innerHTML = '';
-      body.appendChild(groupedWrap);
+      head.onclick = () => {
+        const open = head.classList.toggle('open');
+        secBody.classList.toggle('hidden', !open);
+      };
 
-      const details = document.createElement('details');
-      details.className = 'mx-color-acc';
-      details.dataset.colorKey = colorKey;
-      details.open = idx === 0;
-
-      const summary = document.createElement('summary');
-      summary.className = 'mx-color-summary';
-      summary.innerHTML = title.innerHTML;
-
-      const inner = document.createElement('div');
-      inner.className = 'mx-color-body';
-      inner.appendChild(body);
-
-      details.append(summary, inner);
-      sec.replaceWith(details);
+      secWrap.append(head, secBody);
+      sec.replaceWith(secWrap);
     });
 
     renderColorFilterBar(index);
@@ -406,23 +415,23 @@
     const sel = cv.querySelector('.mx-set-select');
     if(sel) sel.value = activeSetFilter;
 
-    cv.querySelectorAll(':scope > details.mx-color-acc').forEach(d => {
-      const colorMatch = activeColorFilter === 'all' || d.dataset.colorKey === activeColorFilter;
+    cv.querySelectorAll(':scope > section.mx-color-section').forEach(sec => {
+      const colorMatch = activeColorFilter === 'all' || sec.dataset.colorKey === activeColorFilter;
       let colorTotal = 0;
 
-      d.querySelectorAll('.mx-set-acc').forEach(subDet => {
-        const setName = subDet.dataset.setName || '';
+      sec.querySelectorAll('.mx-set-sub').forEach(sub => {
+        const setName = sub.dataset.setName || '';
         const setMatch = activeSetFilter === 'all' || setName === activeSetFilter;
-        const rows = Array.from(subDet.querySelectorAll('.valg-row'));
+        const rows = Array.from(sub.querySelectorAll('.valg-row'));
         const showSub = colorMatch && setMatch && rows.length > 0;
-        subDet.classList.toggle('hidden', !showSub);
+        sub.classList.toggle('hidden', !showSub);
         if(showSub) colorTotal += rows.length;
-        const cnt = subDet.querySelector('.mx-set-count');
+        const cnt = sub.querySelector('.sc-frac');
         if(cnt) cnt.textContent = String(rows.length);
       });
 
-      d.classList.toggle('hidden', !colorMatch || colorTotal === 0);
-      const frac = d.querySelector('.cfrac2');
+      sec.classList.toggle('hidden', !colorMatch || colorTotal === 0);
+      const frac = sec.querySelector('.cfrac2');
       if(frac) frac.textContent = String(colorTotal);
     });
   }
@@ -522,10 +531,10 @@ body::before{background:var(--surface)!important;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
 
-.account{gap:10px!important;}
+.account{gap:10px!important;align-items:center!important;}
 .account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;padding:8px 14px!important;font-size:13px!important;border-radius:10px!important;}
 .mx-wca-pair{display:inline-flex;align-items:center;gap:6px;}
-.mx-wca-pair #why{width:36px;height:36px;padding:0!important;border-radius:10px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;}
+.mx-wca-pair #why{width:36px!important;min-width:36px!important;height:36px!important;flex:0 0 36px!important;padding:0!important;border-radius:10px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;text-align:center!important;}
 
 .learn, .mx-reset{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .learn.on{background:var(--green);border-color:var(--green);color:#06210d;}
@@ -542,15 +551,7 @@ body::before{background:var(--surface)!important;}
 .mx-filter-chip i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.35);}
 .mx-filter-chip.active,.mx-set-chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);}
 .mx-set-select{margin-left:auto;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;}
-.mx-color-acc{border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:10px;overflow:hidden;}
-.mx-color-summary{display:flex;align-items:center;gap:8px;padding:13px 14px;font-weight:800;font-size:15px;cursor:pointer;list-style:none;user-select:none;}
-.mx-color-summary .cfrac2{margin-left:auto;font-size:12px;color:var(--muted);}
-.mx-color-body{padding:0 10px 10px;}
-.mx-set-groups{display:flex;flex-direction:column;gap:8px;}
-.mx-set-acc{border:1px solid var(--border);border-radius:10px;background:var(--surface2);overflow:hidden;}
-.mx-set-summary{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;list-style:none;user-select:none;}
-.mx-set-count{font-size:11.5px;color:var(--muted);}
-.mx-set-body{padding:0 6px 6px;}
+.mx-set-rows{padding:0 10px 10px;}
 
 .mx-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);}
 .mx-toast button{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
