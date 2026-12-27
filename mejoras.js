@@ -1,4 +1,3 @@
-// Sets completos, porcentajes, rangos, dos recuadros, Tip centrado, vista de colores agrupada y tema Oscuro/Claro
 (function(){
   const L = (en, es) => (lang === 'es' ? es : en);
   const THEME_KEY = 'tracker_2x2_theme';
@@ -10,22 +9,19 @@
     [400, 'Connoisseur', 'Conocedor', '#cbd5e1'],
     [700, 'Alg maniac', 'Loco de los algoritmos', '#f59e0b']
   ];
-
-  let theme = localStorage.getItem(THEME_KEY) || 'dark';
-  function applyTheme(){
-    document.documentElement.dataset.theme = theme;
-    const btn = document.getElementById('themeToggleBtn');
-    if(btn){
-      btn.textContent = theme === 'dark' ? L('☀️ Light', '☀️ Claro') : L('🌑 Dark', '🌑 Oscuro');
-    }
-  }
-
   const pctText = (a, b) => {
     const p = b ? (100 * a) / b : 0;
     return (p > 0 && p < 10 ? p.toFixed(1) : Math.round(p)) + '%';
   };
   const vars = c => c.subcases.flatMap(s => s.variants);
   const known = v => v.algs.filter(a => colors[a.id] && colors[a.id] !== 'learned').length || (variantIsLearned(v) ? 1 : 0);
+
+  let theme = localStorage.getItem(THEME_KEY) || 'dark';
+  function applyTheme(){
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('themeToggleBtn');
+    if(btn) btn.textContent = theme === 'dark' ? L('☀️ Claro', '☀️ Light') : L('🌑 Oscuro', '🌑 Dark');
+  }
 
   window.statsForCases = function(list){
     const v = list.flatMap(vars);
@@ -98,191 +94,18 @@
     });
   };
 
-  // Botón Claro / Oscuro junto a los controles del header
   const titleRow = document.querySelector('header .title-row');
   if(titleRow && !document.getElementById('themeToggleBtn')){
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'themeToggleBtn';
-    btn.className = 'settings-btn theme-btn';
-    btn.onclick = () => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'themeToggleBtn';
+    b.className = 'settings-btn';
+    b.onclick = () => {
       theme = theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem(THEME_KEY, theme);
       applyTheme();
     };
-    titleRow.appendChild(btn);
-  }
-
-  // Agrupar "Mis colores" por Set -> Subcaso
-  let colorSetFilter = 'ALL';
-  let colorStateFilter = 'ALL';
-  const collapsedSets = new Set();
-
-  function parseColorCard(card){
-    const img = card.querySelector('img');
-    const dotsWrap = card.querySelector('.dots, .color-dots, [class*="dot"]')?.parentElement || card.lastElementChild;
-    const textSource = Array.from(card.querySelectorAll('div, span, p'))
-      .map(el => (el.textContent || '').trim())
-      .find(t => t.includes('·') || t.includes(':'));
-    let setName = L('Other', 'Otros');
-    let subName = L('General', 'General');
-    let algText = textSource || '';
-    if(textSource){
-      const parts = textSource.split('·').map(s => s.trim());
-      if(parts.length >= 2){
-        setName = parts[0];
-        const rest = parts.slice(1).join(' · ');
-        const colon = rest.indexOf(':');
-        if(colon !== -1){
-          subName = rest.slice(0, colon).trim() || subName;
-          algText = rest.slice(colon + 1).trim();
-        } else {
-          subName = rest;
-          algText = '';
-        }
-      }
-    }
-    const activeDot = card.querySelector('.dot.active, .color-dot.active, [aria-pressed="true"], .selected');
-    const colorKey = activeDot?.dataset?.color || activeDot?.style?.backgroundColor || 'marked';
-    return { img, setName, subName, algText, dotsWrap, colorKey };
-  }
-
-  const baseColorsView = typeof renderColorsView === 'function' ? renderColorsView : null;
-  function enhanceColorsView(){
-    const view = document.getElementById('colorsView');
-    if(!view || view.classList.contains('hidden')) return;
-    if(view.dataset.grouped === '1') return;
-
-    const rawCards = Array.from(view.querySelectorAll('.variant-card, .color-card, .alg-card')).filter(el => !el.closest('.grouped-colors'));
-    if(!rawCards.length) return;
-
-    const items = rawCards.map(parseColorCard);
-    const sets = Array.from(new Set(items.map(x => x.setName)));
-
-    const wrap = document.createElement('div');
-    wrap.className = 'grouped-colors';
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'color-toolbar';
-    toolbar.innerHTML = `
-      <select class="color-select" id="colorSetSelect">
-        <option value="ALL">${L('All sets', 'Todos los sets')} (${items.length})</option>
-        ${sets.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('')}
-      </select>
-      <select class="color-select" id="colorStateSelect">
-        <option value="ALL">${L('All marked', 'Todos los marcados')}</option>
-        <option value="COLORED">${L('With color dot', 'Con punto de color')}</option>
-      </select>
-      <button type="button" class="color-btn" id="toggleAllColorSets">${L('Expand / Collapse', 'Abrir / Cerrar todo')}</button>
-    `;
-    wrap.appendChild(toolbar);
-
-    const bySet = new Map();
-    items.forEach(it => {
-      if(!bySet.has(it.setName)) bySet.set(it.setName, new Map());
-      const bySub = bySet.get(it.setName);
-      if(!bySub.has(it.subName)) bySub.set(it.subName, []);
-      bySub.get(it.subName).push(it);
-    });
-
-    const listContainer = document.createElement('div');
-    listContainer.className = 'color-sets-list';
-
-    function renderGroupedList(){
-      listContainer.innerHTML = '';
-      bySet.forEach((bySub, setName) => {
-        if(colorSetFilter !== 'ALL' && setName !== colorSetFilter) return;
-        const allInSet = Array.from(bySub.values()).flat();
-        const filteredInSet = colorStateFilter === 'COLORED'
-          ? allInSet.filter(x => x.colorKey && x.colorKey !== 'learned')
-          : allInSet;
-        if(!filteredInSet.length) return;
-
-        const sec = document.createElement('section');
-        sec.className = 'color-set-card' + (collapsedSets.has(setName) ? ' is-collapsed' : '');
-
-        const head = document.createElement('button');
-        head.type = 'button';
-        head.className = 'color-set-head';
-        head.innerHTML = `
-          <span class="caret">▾</span>
-          <span class="color-set-title">${setName}</span>
-          <span class="color-set-count">${filteredInSet.length} ${L('cases', 'casos')}</span>
-        `;
-        head.onclick = () => {
-          if(collapsedSets.has(setName)) collapsedSets.delete(setName);
-          else collapsedSets.add(setName);
-          renderGroupedList();
-        };
-
-        const body = document.createElement('div');
-        body.className = 'color-set-body';
-
-        bySub.forEach((subItems, subName) => {
-          const visibleSub = colorStateFilter === 'COLORED'
-            ? subItems.filter(x => x.colorKey && x.colorKey !== 'learned')
-            : subItems;
-          if(!visibleSub.length) return;
-
-          const subBlock = document.createElement('div');
-          subBlock.className = 'color-sub-block';
-          subBlock.innerHTML = `<div class="color-sub-title">${subName} <span>(${visibleSub.length})</span></div>`;
-
-          const grid = document.createElement('div');
-          grid.className = 'color-sub-grid';
-
-          visibleSub.forEach(it => {
-            const card = document.createElement('div');
-            card.className = 'color-mini-card';
-            if(it.img) card.appendChild(it.img.cloneNode(true));
-            const meta = document.createElement('div');
-            meta.className = 'color-mini-meta';
-            meta.innerHTML = `<div class="color-mini-name">${subName}</div>${it.algText ? `<div class="color-mini-alg">${it.algText}</div>` : ''}`;
-            card.appendChild(meta);
-            if(it.dotsWrap) card.appendChild(it.dotsWrap);
-            grid.appendChild(card);
-          });
-
-          subBlock.appendChild(grid);
-          body.appendChild(subBlock);
-        });
-
-        sec.appendChild(head);
-        sec.appendChild(body);
-        listContainer.appendChild(sec);
-      });
-    }
-
-    renderGroupedList();
-    wrap.appendChild(listContainer);
-
-    rawCards.forEach(c => c.remove());
-    view.appendChild(wrap);
-    view.dataset.grouped = '1';
-
-    const setSel = wrap.querySelector('#colorSetSelect');
-    const stateSel = wrap.querySelector('#colorStateSelect');
-    const toggleBtn = wrap.querySelector('#toggleAllColorSets');
-    setSel.value = colorSetFilter;
-    stateSel.value = colorStateFilter;
-
-    setSel.onchange = () => {
-      colorSetFilter = setSel.value;
-      delete view.dataset.grouped;
-      renderAll();
-    };
-    stateSel.onchange = () => {
-      colorStateFilter = stateSel.value;
-      delete view.dataset.grouped;
-      renderAll();
-    };
-    toggleBtn.onclick = () => {
-      const allCollapsed = sets.every(s => collapsedSets.has(s));
-      collapsedSets.clear();
-      if(!allCollapsed) sets.forEach(s => collapsedSets.add(s));
-      delete view.dataset.grouped;
-      renderAll();
-    };
+    titleRow.appendChild(b);
   }
 
   const panels = document.createElement('div');
@@ -329,85 +152,64 @@
     if(noteEl){
       noteEl.className = 'stats-note tip-banner';
       noteEl.innerHTML = L(
-        '<span class="tip-bulb" aria-hidden="true">💡</span><span><strong>Tip:</strong> use <b>“Mark learned”</b> for entire sets and the color dots only if you want to track specific algorithms. Tap a box above to choose which list you see.</span>',
-        '<span class="tip-bulb" aria-hidden="true">💡</span><span><strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets enteros y los puntos de color solo si quieres anotar algoritmos exactos. Toca un recuadro de arriba para elegir qué lista ves.</span>'
+        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for entire sets and the color dots only if you want to track specific algorithms. Tap a box above to choose which list you see.',
+        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets enteros y los puntos de color solo si quieres anotar algoritmos exactos. Toca un recuadro de arriba para elegir qué lista ves.'
       );
     }
-
     applyTheme();
-    const cv = document.getElementById('colorsView');
-    if(cv) delete cv.dataset.grouped;
-    setTimeout(enhanceColorsView, 0);
   };
 
-  document.querySelectorAll('.view-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const cv = document.getElementById('colorsView');
-      if(cv) delete cv.dataset.grouped;
-      setTimeout(enhanceColorsView, 30);
+  // Filtro rápido por set en "Mis colores" sin destruir las tarjetas originales
+  function syncColorsFilter(){
+    const cv = document.getElementById('colorsView');
+    if(!cv || cv.classList.contains('hidden')) return;
+    const cards = Array.from(cv.children).filter(el => !el.classList.contains('mx-color-bar'));
+    if(!cards.length) return;
+    const sets = new Set();
+    cards.forEach(c => {
+      const m = (c.textContent || '').match(/\b(PBL(?:\s*Angles)?|CLL|EG-[12]|LEG-1|TCLL[+-]?|LS-[1-9]|TEG2\+|TEG-1\s*[A-D][+-]?)\b/);
+      c.dataset.mxSet = m ? m[0].replace(/\s+/g, ' ') : 'Other';
+      sets.add(c.dataset.mxSet);
     });
-  });
-
-  if(baseColorsView){
-    window.renderColorsView = function(){
-      baseColorsView();
-      const cv = document.getElementById('colorsView');
-      if(cv) delete cv.dataset.grouped;
-      setTimeout(enhanceColorsView, 0);
+    let barEl = cv.querySelector('.mx-color-bar');
+    if(!barEl){
+      barEl = document.createElement('div');
+      barEl.className = 'mx-color-bar';
+      cv.prepend(barEl);
+    }
+    const prev = barEl.querySelector('select')?.value || 'ALL';
+    barEl.innerHTML = `<label>${L('Set:', 'Set:')} <select class="mx-select"><option value="ALL">${L('All', 'Todos')}</option>${[...sets].map(s => `<option value="${s}">${s}</option>`).join('')}</select></label>`;
+    const sel = barEl.querySelector('select');
+    sel.value = [...sets].includes(prev) ? prev : 'ALL';
+    const apply = () => {
+      cards.forEach(c => { c.style.display = (sel.value === 'ALL' || c.dataset.mxSet === sel.value) ? '' : 'none'; });
     };
+    sel.onchange = apply;
+    apply();
   }
 
+  const cvEl = document.getElementById('colorsView');
+  if(cvEl) new MutationObserver(() => setTimeout(syncColorsFilter, 10)).observe(cvEl, { childList: true, attributes: true, attributeFilter: ['class'] });
+
   document.head.insertAdjacentHTML('beforeend', `<style>
-:root, :root[data-theme="dark"]{
-  --bg:#09090b;
-  --surface:#111114;
-  --card:#141418;
-  --border:#27272a;
-  --text:#f4f4f5;
-  --muted:#a1a1aa;
-  --accent:#e4e4e7;
-}
-:root[data-theme="light"]{
-  --bg:#f8fafc;
-  --surface:#ffffff;
-  --card:#ffffff;
-  --border:#cbd5e1;
-  --text:#0f172a;
-  --muted:#475569;
-  --accent:#0f172a;
-}
-html, body{background:var(--bg) !important;color:var(--text) !important;}
+html[data-theme="dark"], html[data-theme="dark"] body{background:#09090b!important;color:#f4f4f5!important;}
+html[data-theme="light"], html[data-theme="light"] body{background:#f8fafc!important;color:#0f172a!important;}
+html[data-theme="dark"] .panel, html[data-theme="dark"] .stat-card, html[data-theme="dark"] .case-chip, html[data-theme="dark"] .case-section{background:#121215!important;border-color:#27272a!important;}
+html[data-theme="light"] .panel, html[data-theme="light"] .stat-card, html[data-theme="light"] .case-chip, html[data-theme="light"] .case-section{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important;}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
-.panel{border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;user-select:none;-webkit-user-select:none;background:var(--surface);}
-.panel.active{border:2px solid var(--accent);padding:7px;}
+.panel{border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.panel.active{border:2px solid #e4e4e7!important;padding:7px;}
 .panel-title{font-size:13px;font-weight:800;margin-bottom:6px;user-select:none;-webkit-user-select:none;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
-.tip-banner{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:none;box-sizing:border-box;margin:8px 0 10px;padding:10px 16px;border-radius:12px;border:1px solid rgba(250,204,21,0.55);background:linear-gradient(90deg,rgba(250,204,21,0.12),rgba(255,255,255,0.03));box-shadow:0 0 16px rgba(250,204,21,0.12);color:var(--text);font-size:12.5px;line-height:1.45;text-align:center;}
-.tip-bulb{font-size:16px;filter:drop-shadow(0 0 7px rgba(250,204,21,0.9));flex-shrink:0;}
-.learn{padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
-.learn.on{background:var(--green);border-color:var(--green);color:#06210d;}
+.tip-banner{display:block!important;width:100%!important;max-width:none!important;box-sizing:border-box;margin:8px 0 10px!important;padding:10px 16px!important;border-radius:12px!important;border:1px solid rgba(250,204,21,.6)!important;background:rgba(250,204,21,.12)!important;color:inherit!important;text-align:center!important;font-size:12.5px!important;}
+.learn{padding:4px 9px;border-radius:8px;border:1px solid #52525b;background:transparent;color:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.learn.on{background:#22c55e;border-color:#22c55e;color:#06210d;}
 .case-title .cfrac2{white-space:nowrap;}
 .scope-btn,.view-tab,.learn,.case-chip{user-select:none;-webkit-user-select:none;}
-.view-tab.active{background:var(--accent) !important;color:var(--bg) !important;border-color:var(--accent) !important;}
-.theme-btn{white-space:nowrap;}
-.color-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
-.color-select,.color-btn{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 11px;font-size:12px;cursor:pointer;}
-.color-sets-list{display:flex;flex-direction:column;gap:10px;}
-.color-set-card{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface);}
-.color-set-head{width:100%;display:flex;align-items:center;gap:8px;padding:11px 14px;background:var(--card);border:0;color:var(--text);font-size:14px;font-weight:700;cursor:pointer;text-align:left;}
-.color-set-head .caret{transition:transform .15s ease;}
-.color-set-card.is-collapsed .caret{transform:rotate(-90deg);}
-.color-set-card.is-collapsed .color-set-body{display:none;}
-.color-set-count{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600;}
-.color-set-body{padding:12px;display:flex;flex-direction:column;gap:12px;}
-.color-sub-title{font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:6px;}
-.color-sub-title span{color:var(--muted);font-weight:500;}
-.color-sub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;}
-.color-mini-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);}
-.color-mini-card img{width:46px;height:46px;object-fit:contain;border-radius:6px;background:#fff;flex-shrink:0;}
-.color-mini-meta{min-width:0;flex:1;}
-.color-mini-name{font-size:12px;font-weight:700;}
-.color-mini-alg{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.view-tab.active{background:#e4e4e7!important;color:#09090b!important;border-color:#e4e4e7!important;}
+.mx-color-bar{margin-bottom:10px;display:flex;gap:8px;align-items:center;}
+.mx-select{background:#141418;color:#f4f4f5;border:1px solid #3f3f46;border-radius:8px;padding:6px 10px;}
+html[data-theme="light"] .mx-select{background:#fff;color:#0f172a;border-color:#cbd5e1;}
 </style>`);
 
   applyTheme();
