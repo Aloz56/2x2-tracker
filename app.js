@@ -386,13 +386,15 @@ renderAll();
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .color-thumb{width:34px;height:34px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,0.04);flex-shrink:0;}
-.scramble-wrap{position:relative;display:inline-flex;align-items:center;gap:8px;}
-.scramble-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.6px solid currentColor;background:rgba(255,255,255,0.06);color:inherit;font-size:15px;font-weight:800;line-height:1;cursor:pointer;padding:0;transition:background .15s ease,transform .15s ease;}
-.scramble-btn:hover{background:rgba(255,255,255,0.16);transform:scale(1.05);}
-.scramble-popover{display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:80;min-width:210px;background:var(--surface,#181b21);color:var(--text,#eef1f5);border:1px solid var(--border,#3a4150);border-radius:10px;padding:10px 12px;box-shadow:0 10px 28px rgba(0,0,0,.45);text-align:left;}
+.scramble-wrap{position:relative;display:inline-flex;align-items:center;gap:10px;}
+.scramble-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:1.8px solid currentColor;background:rgba(255,255,255,0.08);color:inherit;font-size:16px;font-weight:800;line-height:1;cursor:pointer;padding:0;transition:background .15s ease,transform .15s ease;}
+.scramble-btn:hover{background:rgba(255,255,255,0.18);transform:scale(1.06);}
+.scramble-popover{display:none;position:absolute;top:calc(100% + 10px);left:0;z-index:80;min-width:250px;background:var(--surface,#181b21);color:var(--text,#eef1f5);border:1px solid var(--border,#3a4150);border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.5);text-align:left;}
 .scramble-popover.open{display:block;}
-.scramble-label{display:block;font-size:11px;opacity:.75;margin-bottom:3px;letter-spacing:.02em;}
-.scramble-moves{display:block;font-size:14px;font-weight:700;letter-spacing:.04em;white-space:nowrap;}
+.scramble-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
+.scramble-label{font-size:12px;opacity:.78;letter-spacing:.02em;}
+.scramble-status{font-size:11.5px;font-weight:700;color:#22c55e;}
+.scramble-moves{display:block;font-size:16px;font-weight:800;letter-spacing:.05em;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
 </style>`);
 
 // Logo: cubo 2x2 con una mezcla aleatoria válida (nueva en cada visita)
@@ -427,27 +429,56 @@ function drawLogo(){
   const logoEl = document.getElementById('logo');
   logoEl.innerHTML =
     `<span class="scramble-wrap">
-      <svg viewBox="-1.85 -2.1 3.7 4.2" width="54" height="62" aria-hidden="true">${polys}</svg>
-      <button type="button" class="scramble-btn" id="scrambleBtn" aria-label="Ver mezcla">!</button>
+      <svg viewBox="-1.85 -2.1 3.7 4.2" width="64" height="72" aria-hidden="true">${polys}</svg>
+      <button type="button" class="scramble-btn" id="scrambleBtn" aria-label="Ver y copiar mezcla">!</button>
       <div class="scramble-popover" id="scrambleBox" role="tooltip">
-        <span class="scramble-label">${lang === 'es' ? 'Mezcla' : 'Scramble'}</span>
+        <div class="scramble-header">
+          <span class="scramble-label">${lang === 'es' ? 'Mezcla (clic para copiar)' : 'Scramble (click to copy)'}</span>
+          <span class="scramble-status" id="scrambleStatus"></span>
+        </div>
         <span class="scramble-moves">${scrambleText}</span>
       </div>
     </span>`;
   const btn = document.getElementById('scrambleBtn');
   const box = document.getElementById('scrambleBox');
+  const statusEl = document.getElementById('scrambleStatus');
   let hoverTimer = null;
+
   const openBox = () => { clearTimeout(hoverTimer); box.classList.add('open'); };
-  const closeBox = () => { hoverTimer = setTimeout(() => box.classList.remove('open'), 140); };
+  const closeBox = () => { hoverTimer = setTimeout(() => box.classList.remove('open'), 160); };
+
+  const copyScramble = async () => {
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(scrambleText);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = scrambleText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      statusEl.textContent = lang === 'es' ? 'Copiado' : 'Copied';
+      openBox();
+      setTimeout(() => { statusEl.textContent = ''; }, 1800);
+    }catch(e){
+      statusEl.textContent = lang === 'es' ? 'Error' : 'Error';
+    }
+  };
+
   btn.addEventListener('mouseenter', openBox);
   btn.addEventListener('mouseleave', closeBox);
   box.addEventListener('mouseenter', openBox);
   box.addEventListener('mouseleave', closeBox);
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    box.classList.toggle('open');
+    copyScramble();
+  });
+  box.addEventListener('click', (e) => {
+    e.stopPropagation();
+    copyScramble();
   });
   document.addEventListener('click', () => box.classList.remove('open'));
 }
 drawLogo();
-```[cite: 21]
