@@ -105,7 +105,12 @@ function renderLegend(){
 function setColor(id, color){
   if(colors[id] === color){ delete colors[id]; } else { colors[id] = color; }
   saveJSON(STORE_KEY, colors);
-  renderAll();
+  
+document.head.insertAdjacentHTML('beforeend', `<style>
+.color-thumb{width:34px;height:34px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,0.04);flex-shrink:0;}
+</style>`);
+
+renderAll();
 }
 
 function dotHtml(algId){
@@ -277,7 +282,7 @@ function renderColorsView(){
   const byColor = {}; COLOR_META.forEach(c => byColor[c.key] = []);
   CASES.forEach(c => c.subcases.forEach(sc => sc.variants.forEach(v => v.algs.forEach(a => {
     const col = colors[a.id];
-    if(byColor[col]) byColor[col].push({...a, case:c.case, sub:sc.name});
+    if(byColor[col]) byColor[col].push({...a, case:c.case, sub:sc.name, image:v.image});
   }))));
   const anyColored = Object.values(byColor).some(arr => arr.length);
   if(!anyColored){
@@ -296,7 +301,10 @@ function renderColorsView(){
         <div class="subcase" style="padding:4px 2px;">
         ${list.map(a => {
           const tag = [a.case, a.sub].filter(Boolean).join(' · ');
-          return `<div class="valg-row" style="padding:6px 9px;">
+          const imgSrc = a.image && IMAGES[a.image] ? IMAGES[a.image] : '';
+          const thumb = imgSrc ? `<img class="color-thumb" src="${imgSrc}" alt="${esc(tag)}" onerror="this.style.display='none'">` : '';
+          return `<div class="valg-row" style="padding:6px 9px;gap:8px;align-items:center;">
+            ${thumb}
             <span class="valg-text" style="font-size:11.5px;"><b>${esc(tag)}:</b> ${esc(a.text)}</span>
             ${dotHtml(a.id)}
           </div>`;
