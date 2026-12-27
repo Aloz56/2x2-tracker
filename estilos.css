@@ -111,3 +111,23 @@ footer .credit{font-size:10.5px; opacity:.85;}
 .face{width:30px; height:30px; border-radius:50%; object-fit:cover; vertical-align:middle;}
 .person{cursor:pointer;}
 .swatch{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px;}
+
+/* Tema claro: contraste para Ranking, rango y nombres de sets */
+:root[data-theme="light"] .account .mx-btn-rank{
+  color:#78350f !important;
+  border-color:#d97706 !important;
+  background:linear-gradient(135deg,#fef3c7,#fde68a) !important;
+  box-shadow:0 2px 8px rgba(180,83,9,.14) !important;
+}
+:root[data-theme="light"] .panel[data-scope="all"] .stat-card:last-child .value{
+  color:#334155 !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.8);
+}
+:root[data-theme="light"] .case-chip .cname{
+  color:var(--text) !important;
+}
+:root[data-theme="light"] .case-chip .cfrac,
+:root[data-theme="light"] .panel small,
+:root[data-theme="light"] .stat-card .label{
+  color:var(--muted) !important;
+}
