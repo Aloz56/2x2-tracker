@@ -9,6 +9,7 @@
     [400, 'Connoisseur', 'Conocedor', '#cbd5e1'],
     [700, 'Alg maniac', 'Loco de los algoritmos', '#f59e0b']
   ];
+  const SET_RE = /\b(PBL(?:\s*Angles)?|CLL|EG-[12]|LEG-1|TCLL[+-]?|LS-[1-9]|TEG2\+|TEG-1\s*[A-D][+-]?)\b/;
   const pctText = (a, b) => {
     const p = b ? (100 * a) / b : 0;
     return (p > 0 && p < 10 ? p.toFixed(1) : Math.round(p)) + '%';
@@ -94,6 +95,19 @@
     });
   };
 
+  function groupAuthButtons(){
+    const buttons = Array.from(document.querySelectorAll('header button, .auth-row button, .wca-row button'));
+    const wcaBtn = buttons.find(b => /wca/i.test(b.textContent || ''));
+    const qBtn = buttons.find(b => (b.textContent || '').trim() === '?');
+    if(wcaBtn && qBtn && wcaBtn.parentElement === qBtn.parentElement && !wcaBtn.closest('.mx-wca-pair')){
+      const pair = document.createElement('div');
+      pair.className = 'mx-wca-pair';
+      wcaBtn.parentElement.insertBefore(pair, wcaBtn);
+      pair.append(wcaBtn, qBtn);
+    }
+    buttons.forEach(b => b.classList.add('mx-action-btn'));
+  }
+
   const titleRow = document.querySelector('header .title-row');
   if(titleRow && !document.getElementById('themeToggleBtn')){
     const b = document.createElement('button');
@@ -152,66 +166,180 @@
     if(noteEl){
       noteEl.className = 'stats-note tip-banner';
       noteEl.innerHTML = L(
-        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for entire sets and the color dots only if you want to track specific algorithms. Tap a box above to choose which list you see.',
-        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets enteros y los puntos de color solo si quieres anotar algoritmos exactos. Toca un recuadro de arriba para elegir qué lista ves.'
+        '💡 <strong>Tip:</strong> use <b>“Mark learned”</b> for entire sets and color dots for specific algs. Tap a box above to switch lists.',
+        '💡 <strong>Tip:</strong> usa <b>“Marcar aprendido”</b> para sets enteros y los colores para casos puntuales. Toca un recuadro para cambiar de lista.'
       );
     }
+    groupAuthButtons();
     applyTheme();
   };
 
-  // Filtro rápido por set en "Mis colores" sin destruir las tarjetas originales
-  function syncColorsFilter(){
+  // Acordeones estilo "Todos los casos": Color -> Set -> Grid de tarjetas (todo cerrado por defecto)
+  const openColors = new Set();
+  const openSets = new Set();
+  let syncingColors = false;
+
+  function detectDotColor(section, card){
+    const dot = card.querySelector('.dot.active, .color-dot.active, [aria-pressed="true"], .selected')
+      || section.querySelector('.dot, .color-dot, [class*="dot"]');
+    const bg = dot?.style?.backgroundColor || (dot ? getComputedStyle(dot).backgroundColor : '');
+    if(bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') return bg;
+    const txt = (section.textContent || '').toLowerCase();
+    if(txt.includes('muchísimo') || txt.includes('much')) return '#22c55e';
+    if(txt.includes('favorit')) return '#38bdf8';
+    if(txt.includes('situacion')) return '#f59e0b';
+    if(txt.includes('nunca')) return '#ef4444';
+    if(txt.includes('único') || txt.includes('unico')) return '#a855f7';
+    return '#9ca3af';
+  }
+
+  function buildNestedColors(){
+    if(syncingColors) return;
     const cv = document.getElementById('colorsView');
     if(!cv || cv.classList.contains('hidden')) return;
-    const cards = Array.from(cv.children).filter(el => !el.classList.contains('mx-color-bar'));
-    if(!cards.length) return;
-    const sets = new Set();
-    cards.forEach(c => {
-      const m = (c.textContent || '').match(/\b(PBL(?:\s*Angles)?|CLL|EG-[12]|LEG-1|TCLL[+-]?|LS-[1-9]|TEG2\+|TEG-1\s*[A-D][+-]?)\b/);
-      c.dataset.mxSet = m ? m[0].replace(/\s+/g, ' ') : 'Other';
-      sets.add(c.dataset.mxSet);
-    });
-    let barEl = cv.querySelector('.mx-color-bar');
-    if(!barEl){
-      barEl = document.createElement('div');
-      barEl.className = 'mx-color-bar';
-      cv.prepend(barEl);
+    cv.querySelectorAll('.mx-color-bar').forEach(el => el.remove());
+
+    const sourceSections = Array.from(cv.children).filter(el => !el.classList.contains('mx-nested-colors'));
+    if(!sourceSections.length) return;
+
+    syncingColors = true;
+    try {
+      let host = cv.querySelector('.mx-nested-colors');
+      if(!host){
+        host = document.createElement('div');
+        host.className = 'mx-nested-colors';
+        cv.appendChild(host);
+      }
+      host.innerHTML = '';
+
+      sourceSections.forEach((sec, cIdx) => {
+        const titleEl = sec.querySelector('h2, h3, .group-title, .color-title') || sec.firstElementChild;
+        const title = (titleEl?.textContent || `Color ${cIdx + 1}`).trim();
+        const rows = Array.from(sec.querySelectorAll('.variant-card, .color-item, .alg-row, li')).filter(r => r.querySelector('img') || r.textContent.trim());
+        const cards = rows.length ? rows : Array.from(sec.children).filter(el => el !== titleEl);
+        if(!cards.length){ sec.remove(); return; }
+
+        const dotColor = detectDotColor(sec, cards[0]);
+        const bySet = new Map();
+        cards.forEach(card => {
+          const m = (card.textContent || '').match(SET_RE);
+          const setName = m ? m[0].replace(/\s+/g, ' ') : L('Other', 'Otros');
+          if(!bySet.has(setName)) bySet.set(setName, []);
+          bySet.get(setName).push(card);
+        });
+
+        const colorSec = document.createElement('section');
+        colorSec.className = 'case-section mx-color-section';
+
+        const isColorOpen = openColors.has(title);
+        const colorHead = document.createElement('button');
+        colorHead.type = 'button';
+        colorHead.className = 'mx-case-head';
+        colorHead.innerHTML = `
+          <span class="mx-left">
+            <span class="mx-arrow">${isColorOpen ? '▾' : '▸'}</span>
+            <span class="mx-dot" style="background:${dotColor}"></span>
+            <span class="mx-title">${title}</span>
+          </span>
+          <span class="mx-meta">${cards.length} ${L('algs', 'casos')}</span>
+        `;
+        colorHead.onclick = () => {
+          if(openColors.has(title)) openColors.delete(title);
+          else openColors.add(title);
+          buildNestedColors();
+        };
+
+        const colorBody = document.createElement('div');
+        colorBody.className = 'mx-case-body' + (isColorOpen ? ' open' : '');
+
+        bySet.forEach((setCards, setName) => {
+          const setKey = `${title}::${setName}`;
+          const isSetOpen = openSets.has(setKey);
+
+          const setBox = document.createElement('div');
+          setBox.className = 'mx-sub-box';
+
+          const setHead = document.createElement('button');
+          setHead.type = 'button';
+          setHead.className = 'mx-sub-head';
+          setHead.innerHTML = `
+            <span class="mx-left">
+              <span class="mx-arrow">${isSetOpen ? '▾' : '▸'}</span>
+              <span>${setName}</span>
+            </span>
+            <span class="mx-meta">${setCards.length}</span>
+          `;
+          setHead.onclick = () => {
+            if(openSets.has(setKey)) openSets.delete(setKey);
+            else openSets.add(setKey);
+            buildNestedColors();
+          };
+
+          const grid = document.createElement('div');
+          grid.className = 'mx-cards-grid' + (isSetOpen ? ' open' : '');
+          setCards.forEach(card => {
+            card.classList.add('mx-grid-card');
+            grid.appendChild(card);
+          });
+
+          setBox.append(setHead, grid);
+          colorBody.appendChild(setBox);
+        });
+
+        colorSec.append(colorHead, colorBody);
+        host.appendChild(colorSec);
+        sec.remove();
+      });
+    } finally {
+      syncingColors = false;
     }
-    const prev = barEl.querySelector('select')?.value || 'ALL';
-    barEl.innerHTML = `<label>${L('Set:', 'Set:')} <select class="mx-select"><option value="ALL">${L('All', 'Todos')}</option>${[...sets].map(s => `<option value="${s}">${s}</option>`).join('')}</select></label>`;
-    const sel = barEl.querySelector('select');
-    sel.value = [...sets].includes(prev) ? prev : 'ALL';
-    const apply = () => {
-      cards.forEach(c => { c.style.display = (sel.value === 'ALL' || c.dataset.mxSet === sel.value) ? '' : 'none'; });
-    };
-    sel.onchange = apply;
-    apply();
   }
 
   const cvEl = document.getElementById('colorsView');
-  if(cvEl) new MutationObserver(() => setTimeout(syncColorsFilter, 10)).observe(cvEl, { childList: true, attributes: true, attributeFilter: ['class'] });
+  if(cvEl) new MutationObserver(() => setTimeout(buildNestedColors, 25)).observe(cvEl, { childList: true, attributes: true, attributeFilter: ['class'] });
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-html[data-theme="dark"], html[data-theme="dark"] body{background:#09090b!important;color:#f4f4f5!important;}
-html[data-theme="light"], html[data-theme="light"] body{background:#f8fafc!important;color:#0f172a!important;}
-html[data-theme="dark"] .panel, html[data-theme="dark"] .stat-card, html[data-theme="dark"] .case-chip, html[data-theme="dark"] .case-section{background:#121215!important;border-color:#27272a!important;}
-html[data-theme="light"] .panel, html[data-theme="light"] .stat-card, html[data-theme="light"] .case-chip, html[data-theme="light"] .case-section{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important;}
+html[data-theme="dark"], html[data-theme="dark"] body{background:#121316!important;color:#eceef2!important;}
+html[data-theme="light"], html[data-theme="light"] body{background:#f4f5f7!important;color:#14161a!important;}
+html[data-theme="dark"] .panel, html[data-theme="dark"] .stat-card, html[data-theme="dark"] .case-chip, html[data-theme="dark"] .case-section{background:#1a1c21!important;border-color:#2d3139!important;}
+html[data-theme="light"] .panel, html[data-theme="light"] .stat-card, html[data-theme="light"] .case-chip, html[data-theme="light"] .case-section{background:#ffffff!important;border-color:#d4d8df!important;color:#14161a!important;}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
-.panel{border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;user-select:none;-webkit-user-select:none;}
-.panel.active{border:2px solid #e4e4e7!important;padding:7px;}
+.panel{border:1px solid #2d3139;border-radius:14px;padding:8px;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.panel.active{border:2px solid #cbd5e1!important;padding:7px;}
 .panel-title{font-size:13px;font-weight:800;margin-bottom:6px;user-select:none;-webkit-user-select:none;}
-.panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
-.tip-banner{display:block!important;width:100%!important;max-width:none!important;box-sizing:border-box;margin:8px 0 10px!important;padding:10px 16px!important;border-radius:12px!important;border:1px solid rgba(250,204,21,.6)!important;background:rgba(250,204,21,.12)!important;color:inherit!important;text-align:center!important;font-size:12.5px!important;}
+.panel small{display:block;font-size:10.5px;color:#9ca3af;margin-top:3px;}
+.tip-banner{display:block!important;width:fit-content!important;max-width:min(760px,100%)!important;margin:8px auto 12px!important;padding:8px 16px!important;border-radius:999px!important;border:1px solid rgba(234,179,8,.45)!important;background:rgba(234,179,8,.10)!important;color:inherit!important;text-align:center!important;font-size:12px!important;}
+.mx-wca-pair{display:inline-flex;align-items:stretch;border:1px solid #4b5563;border-radius:10px;overflow:hidden;vertical-align:middle;}
+.mx-wca-pair button{border:0!important;border-radius:0!important;margin:0!important;padding:8px 14px!important;font-size:13px!important;line-height:1.2!important;}
+.mx-wca-pair button + button{border-left:1px solid #4b5563!important;}
+.mx-action-btn{padding:8px 14px!important;font-size:13px!important;border-radius:10px!important;}
 .learn{padding:4px 9px;border-radius:8px;border:1px solid #52525b;background:transparent;color:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .learn.on{background:#22c55e;border-color:#22c55e;color:#06210d;}
 .case-title .cfrac2{white-space:nowrap;}
 .scope-btn,.view-tab,.learn,.case-chip{user-select:none;-webkit-user-select:none;}
-.view-tab.active{background:#e4e4e7!important;color:#09090b!important;border-color:#e4e4e7!important;}
-.mx-color-bar{margin-bottom:10px;display:flex;gap:8px;align-items:center;}
-.mx-select{background:#141418;color:#f4f4f5;border:1px solid #3f3f46;border-radius:8px;padding:6px 10px;}
-html[data-theme="light"] .mx-select{background:#fff;color:#0f172a;border-color:#cbd5e1;}
+.view-tab.active{background:#e5e7eb!important;color:#121316!important;border-color:#e5e7eb!important;}
+
+.mx-nested-colors{display:flex;flex-direction:column;gap:10px;}
+.mx-color-section{border-radius:14px;padding:0!important;overflow:hidden;}
+.mx-case-head,.mx-sub-head{width:100%;display:flex;align-items:center;justify-content:space-between;border:0;background:transparent;color:inherit;cursor:pointer;text-align:left;user-select:none;}
+.mx-case-head{padding:14px 18px;font-size:15px;font-weight:700;}
+.mx-left{display:flex;align-items:center;gap:10px;}
+.mx-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.mx-meta{font-size:12.5px;color:#9ca3af;font-weight:600;}
+.mx-case-body{display:none;padding:0 14px 14px;flex-direction:column;gap:8px;}
+.mx-case-body.open{display:flex;}
+.mx-sub-box{border:1px solid #2d3139;border-radius:12px;overflow:hidden;background:#15171b;}
+html[data-theme="light"] .mx-sub-box{background:#f8fafc;border-color:#d4d8df;}
+.mx-sub-head{padding:11px 16px;font-size:13.5px;font-weight:700;}
+.mx-cards-grid{display:none;padding:12px;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));}
+.mx-cards-grid.open{display:grid;}
+.mx-grid-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px;border:1px solid #2d3139;border-radius:12px;background:#1a1c21;}
+html[data-theme="light"] .mx-grid-card{background:#ffffff;border-color:#d4d8df;}
+.mx-grid-card img{width:56px;height:56px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;}
 </style>`);
 
+  groupAuthButtons();
   applyTheme();
   renderAll();
+  setTimeout(buildNestedColors, 40);
 })();
