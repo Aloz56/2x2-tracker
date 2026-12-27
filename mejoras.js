@@ -355,11 +355,10 @@
 
   function colorAdjName(colorKey){
     const map = {
-      green:  ['verde', 'green'],
-      cyan:   ['celeste', 'cyan'],
+      green:  ['Main', 'Main'],
+      cyan:   ['Favorite', 'Favorite'],
       orange: ['naranja', 'orange'],
-      red:    ['rojo', 'red'],
-      unique: ['morado', 'purple']
+      red:    ['rojo', 'red']
     };
     const pair = map[colorKey] || [colorKey, colorKey];
     return L(pair[0], pair[1]);
@@ -374,8 +373,8 @@
       `<div>` +
         `<strong>${L('Aún no hay casos en esta categoría.', 'No cases in this category yet.')}</strong> ` +
         `<span>${L(
-          `Ve a <b>Todos los casos</b> y selecciona el botón <b>${adj}</b> (<em>${labelStr}</em>) en el algoritmo que quieras guardar aquí —por ejemplo, el que uses siempre o el único que te sepas.`,
-          `Go to <b>All cases</b> and press the <b>${adj}</b> button (<em>${labelStr}</em>) on the algorithm you want to save here —for example, your go-to alg or the only one you know.`
+          `Ve a <b>Todos los casos</b> y selecciona el botón <b>${adj}</b> (<em>${labelStr}</em>) en el algoritmo que quieras guardar aquí.`,
+          `Go to <b>All cases</b> and press the <b>${adj}</b> button (<em>${labelStr}</em>) on the algorithm you want to save here.`
         )}</span>` +
       `</div>` +
     `</div>`;
@@ -586,7 +585,7 @@
         emptyOverview.className = 'mx-colors-empty-overview';
         cv.appendChild(emptyOverview);
       }
-      const keys = Array.isArray(COLOR_META) ? COLOR_META.map(cm => cm.key) : ['green','cyan','orange','red','unique'];
+      const keys = Array.isArray(COLOR_META) ? COLOR_META.map(cm => cm.key) : ['green','cyan','orange','red'];
       emptyOverview.innerHTML =
         `<div class="mx-empty-title">${L('Aún no tienes casos marcados por color.', 'No color-coded cases yet.')}</div>` +
         keys.map(k => emptyColorHintHtml(k)).join('');
