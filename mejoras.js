@@ -276,10 +276,36 @@
     obs.observe(acc, { childList: true, subtree: true });
   }
 
+  function ensureThemeButtonInHeader(){
+    const titleRow = document.querySelector('header .title-row');
+    if(!titleRow) return;
+    let b = document.getElementById('themeToggleBtn');
+    if(!b){
+      b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'themeToggleBtn';
+      b.className = 'settings-btn mx-theme-btn';
+      b.onclick = () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem(THEME_KEY, theme);
+        applyTheme();
+        if(typeof renderTopStats === 'function') renderTopStats();
+      };
+    }
+    if(b.parentNode !== titleRow) titleRow.appendChild(b);
+  }
+
   function dockGoalButton(){
-    const btn = document.querySelector('header .settings-btn, #settingsBtn');
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const titleRowEl = document.querySelector('header .title-row');
+    if(themeBtn && titleRowEl && themeBtn.parentNode !== titleRowEl){
+      titleRowEl.appendChild(themeBtn);
+    }
+
     const goalPanel = document.querySelector('.panel[data-scope="goal"]');
-    if(!btn || !goalPanel) return;
+    const goalBtn = document.getElementById('gearBtn');
+    if(!goalPanel || !goalBtn || goalBtn === themeBtn) return;
+
     const titleEl = goalPanel.querySelector('.panel-title');
     if(!titleEl) return;
 
@@ -290,9 +316,9 @@
       titleEl.parentNode.insertBefore(head, titleEl);
       head.appendChild(titleEl);
     }
-    btn.classList.add('mx-goal-btn');
-    btn.setAttribute('aria-label', L('Configurar meta', 'Configure goal'));
-    if(btn.parentNode !== head) head.appendChild(btn);
+    goalBtn.classList.add('mx-goal-btn');
+    goalBtn.setAttribute('aria-label', L('Configurar meta', 'Configure goal'));
+    if(goalBtn.parentNode !== head) head.appendChild(goalBtn);
   }
 
   let activeColorFilter = 'all';
@@ -586,20 +612,7 @@
     `</div>`;
   }
 
-  const titleRow = document.querySelector('header .title-row');
-  if(titleRow && !document.getElementById('themeToggleBtn')){
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'themeToggleBtn';
-    b.className = 'settings-btn mx-theme-btn';
-    b.onclick = () => {
-      theme = theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem(THEME_KEY, theme);
-      applyTheme();
-      if(typeof renderTopStats === 'function') renderTopStats();
-    };
-    titleRow.appendChild(b);
-  }
+  ensureThemeButtonInHeader();
 
   const panels = document.createElement('div');
   panels.className = 'panels';
@@ -618,6 +631,15 @@
   const bar = (pct, color) => `<div class="bar-track"><div class="bar-fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>`;
 
   window.renderTopStats = function(){
+    const titleRowEl = document.querySelector('header .title-row');
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const goalBtn = document.getElementById('gearBtn');
+    if(titleRowEl){
+      if(themeBtn && themeBtn.closest('.panels')) titleRowEl.appendChild(themeBtn);
+      if(goalBtn && goalBtn.closest('.panels')) titleRowEl.appendChild(goalBtn);
+    }
+    ensureThemeButtonInHeader();
+
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     panels.innerHTML = ['goal', 'all'].map(scope => {
       const s = statsForCases(typeof scopedCases === 'function' ? scopedCases(scope) : []);
@@ -720,10 +742,15 @@ body::before{background:var(--surface)!important;}
 .stats-box, .scope-toggle{display:none!important;}
 
 /* Título más marcado */
-.title-row h1{font-size:23px!important;font-weight:800!important;letter-spacing:-0.02em!important;line-height:1.15!important;}
-:root:not([data-theme="light"]) .title-row h1{
-  background:linear-gradient(90deg,#ffffff 0%,#cbd5e1 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+.title-row h1,
+.title-row h1 [data-t]{
+  font-size:24px!important;
+  font-weight:800!important;
+  letter-spacing:-0.02em!important;
+  line-height:1.15!important;
+  color:var(--text)!important;
+  background:none!important;
+  -webkit-text-fill-color:var(--text)!important;
 }
 
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin-bottom:6px;width:100%;min-width:0;}
@@ -750,7 +777,7 @@ div.panel.active{border:2px solid var(--accent);padding:7px;}
 .mx-rank-name{flex:1;}
 .mx-rank-min{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:var(--muted);}
 
-.account{gap:12px!important;align-items:center!important;justify-content:flex-start!important;}
+.account{width:100%!important;gap:12px!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap!important;}
 .account button{border:1px solid var(--border)!important;background:var(--surface2)!important;color:var(--text)!important;height:38px!important;padding:0 16px!important;font-size:13px!important;font-weight:700!important;border-radius:11px!important;transition:transform .12s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease!important;}
 .account button:hover{transform:translateY(-1px);}
 .mx-wca-pair{display:inline-flex;align-items:center;gap:0!important;}
@@ -798,13 +825,15 @@ header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!imp
 
 :root[data-theme="light"] .legend i{border:2px solid #1e293b!important;box-sizing:border-box;}
 :root[data-theme="light"] .valg-row.marked{outline:1px solid rgba(15,23,42,.2);}
+:root[data-theme="light"] .case-chip{border-color:#94a3b8!important;box-shadow:0 1px 4px rgba(15,23,42,.12)!important;}
 
 #colorsView .color-thumb{width:46px!important;height:46px!important;border-radius:8px!important;}
 #colorsView .valg-text{font-size:13.5px!important;line-height:1.4!important;letter-spacing:0.01em;}
 #colorsView .valg-row{padding:8px 11px!important;gap:10px!important;}
 
 @media (max-width:640px){
-  .title-row h1{font-size:19px!important;}
+  .title-row h1,
+  .title-row h1 [data-t]{font-size:19px!important;}
   .panels{grid-template-columns:1fr!important;}
   .case-title, .subcase-head{flex-wrap:wrap!important;}
   .case-title .learn, .case-title .mx-reset,
