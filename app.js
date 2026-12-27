@@ -18,11 +18,10 @@ const STRINGS = {
     totalEmptyHint: 'No algorithms marked yet! Pick the ones you know below \u2014 tap a colored dot next to any algorithm.',
     tabAll: 'All cases',
     tabColors: 'My colors',
-    colorGreen: 'I use it a lot',
+    colorGreen: 'Main',
     colorCyan: 'Favorite',
     colorOrange: 'Situational',
     colorRed: 'Rarely',
-    colorUnique: 'Only one I know',
     colorNone: 'Unmarked',
     emptyColors: 'You haven\u2019t marked any algorithm yet.<br>Go to "All cases" and tap a colored dot next to an algorithm.',
     modalTitle: 'My goal (target)',
@@ -46,11 +45,10 @@ const STRINGS = {
     totalEmptyHint: '¡No tienes algoritmos marcados todavía! Elige los que sabes abajo — toca un punto de color junto a cualquier algoritmo.',
     tabAll: 'Todos los casos',
     tabColors: 'Mis colores',
-    colorGreen: 'Lo uso muchísimo',
-    colorCyan: 'Favorito',
+    colorGreen: 'Main',
+    colorCyan: 'Favorite',
     colorOrange: 'Situacional',
     colorRed: 'Casi nunca',
-    colorUnique: 'Único que sé',
     colorNone: 'Sin marcar',
     emptyColors: 'Todavía no marcaste ningún algoritmo.<br>Ve a "Todos los casos" y toca un punto de color junto a cada algoritmo.',
     modalTitle: 'Mi meta (tope)',
@@ -77,6 +75,16 @@ function loadJSON(key, fallback){
 function saveJSON(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj)); }catch(e){} }
 
 colors = loadJSON(STORE_KEY, {});
+// Migración automática: reasignar marcas antiguas 'unique' a 'cyan' (Favorite)
+let migratedUnique = false;
+Object.keys(colors).forEach(k => {
+  if(colors[k] === 'unique'){
+    colors[k] = 'cyan';
+    migratedUnique = true;
+  }
+});
+if(migratedUnique) saveJSON(STORE_KEY, colors);
+
 goalCases = loadJSON(GOAL_KEY, null);
 openState = loadJSON(OPEN_KEY, {});
 if(!goalCases){
@@ -93,7 +101,6 @@ const COLOR_META = [
   {key:'cyan', labelKey:'colorCyan'},
   {key:'orange', labelKey:'colorOrange'},
   {key:'red', labelKey:'colorRed'},
-  {key:'unique', labelKey:'colorUnique'},
 ];
 
 function renderLegend(){
@@ -401,7 +408,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .scramble-moves{display:block;font-size:16px;font-weight:800;letter-spacing:.05em;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
 </style>`);
 
-// Logo: cubo 2x2 con una mezcla aleatoria válida (nueva en cada visita)
 function drawLogo(){
   const col=[['#ff8b1f','#e53935'],['#ffd60a','#ffffff'],['#1e6fe0','#22b14c']];
   const faceNames=['R','U','F'];
