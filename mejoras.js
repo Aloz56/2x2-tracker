@@ -496,10 +496,16 @@
 
   const panels = document.createElement('div');
   panels.className = 'panels';
+  const hdr = document.querySelector('header');
+  const noteAnchor = document.getElementById('statsNote');
   const oldStatsBox = document.querySelector('.stats-box');
   if(oldStatsBox){
     oldStatsBox.classList.add('hidden');
     oldStatsBox.after(panels);
+  } else if(hdr && noteAnchor){
+    hdr.insertBefore(panels, noteAnchor);
+  } else if(hdr){
+    hdr.appendChild(panels);
   }
 
   const bar = (pct, color) => `<div class="bar-track"><div class="bar-fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>`;
@@ -522,13 +528,13 @@
         const q = s.totalVariants ? (100 * n) / s.totalVariants : 0;
         extra = `<div class="value">${n}</div>${bar(q, typeof barColor === 'function' ? barColor(Math.round(q)) : '#22c55e')}<small>${pctText(n, s.totalVariants)} ${L('de los casos de tu meta', 'of your goal cases')}${altTxt}</small>`;
       }
-      return `<div class="panel ${currentScope === scope ? 'active' : ''}" data-scope="${scope}">
+      return `<button type="button" class="panel ${currentScope === scope ? 'active' : ''}" data-scope="${scope}" aria-pressed="${currentScope === scope}">
         <div class="panel-title">${scope === 'goal' ? L('Mi meta', 'My goal') : L('Todo 2x2', 'All 2x2')}</div>
         <div class="stats-grid">
           <div class="stat-card"><div class="label">${L('Casos aprendidos', 'Cases learned')}</div>
             <div class="value">${s.learnedVariants}/${s.totalVariants}</div>${bar(p, typeof barColor === 'function' ? barColor(Math.round(p)) : '#22c55e')}<small>${pctText(s.learnedVariants, s.totalVariants)}</small></div>
           <div class="stat-card"><div class="label">${L('Algoritmos conocidos', 'Algorithms known')}</div>${extra}</div>
-        </div></div>`;
+        </div></button>`;
     }).join('');
 
     panels.querySelectorAll('.panel').forEach(el => {
@@ -573,8 +579,8 @@
 body::before{background:var(--surface)!important;}
 .stats-box, .scope-toggle{display:none!important;}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:6px;width:100%;}
-.panel{border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
-.panel.active{border:2px solid var(--accent);padding:7px;}
+button.panel{display:block;width:100%;text-align:left;color:var(--text);font:inherit;border:1px solid var(--border);border-radius:14px;padding:8px;cursor:pointer;background:var(--surface);user-select:none;}
+button.panel.active{border:2px solid var(--accent);padding:7px;}
 .panel-title{font-size:13px;font-weight:800;margin-bottom:6px;}
 .panel small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;}
 .mx-tip{max-width:780px;margin:8px auto 12px!important;padding:8px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);text-align:center;font-size:12.5px;line-height:1.45;}
@@ -590,7 +596,7 @@ body::before{background:var(--surface)!important;}
 .account .mx-btn-rank{border-radius:11px!important;border-color:rgba(245,158,11,.7)!important;color:#fde68a!important;background:linear-gradient(135deg,rgba(245,158,11,.28),rgba(146,64,14,.22))!important;box-shadow:0 2px 12px rgba(245,158,11,.16)!important;}
 .account .mx-btn-rank:hover{border-color:#fbbf24!important;box-shadow:0 4px 16px rgba(245,158,11,.28)!important;}
 
-.view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!important;background:var(--surface)!important;border:1px solid var(--border)!important;display:inline-flex!important;}
+header .view-tabs{gap:6px!important;padding:4px!important;border-radius:12px!important;background:var(--surface)!important;border:1px solid var(--border)!important;display:flex!important;width:fit-content!important;margin:6px auto 0!important;}
 .view-tab{border:none!important;border-radius:9px!important;padding:7px 14px!important;font-weight:700!important;}
 .view-tab.active{background:var(--accent)!important;color:var(--accent-text)!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;}
 
@@ -624,61 +630,10 @@ body::before{background:var(--surface)!important;}
 :root[data-theme="light"] .dot:not(.selected){background:#ffffff!important;}
 :root[data-theme="light"] .valg-row.marked{outline:1px solid rgba(15,23,42,.2);}
 
-/* Miniatura 2x2 y texto del algoritmo más legibles en "Mis colores" */
 #colorsView .color-thumb{width:46px!important;height:46px!important;border-radius:8px!important;}
 #colorsView .valg-text{font-size:13.5px!important;line-height:1.4!important;letter-spacing:0.01em;}
 #colorsView .valg-row{padding:8px 11px!important;gap:10px!important;}
-
-/* Botones rápidos de "Mi meta" / "Todo 2x2" junto a las pestañas */
-.mx-scope-pills{display:inline-flex;align-items:center;gap:4px;padding:3px;margin-left:8px;border-radius:12px;background:var(--surface);border:1px solid var(--border);vertical-align:middle;}
-.mx-scope-pill{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:700;padding:5px 11px;border-radius:9px;cursor:pointer;white-space:nowrap;}
-.mx-scope-pill.active{background:var(--accent);color:var(--accent-text);}
 </style>`);
-
-  (function addScopePills(){
-    const tabs = document.querySelector('header .view-tabs');
-    if(!tabs || document.getElementById('mxScopePills')) return;
-
-    const wrap = document.createElement('div');
-    wrap.id = 'mxScopePills';
-    wrap.className = 'mx-scope-pills';
-
-    const makePill = (scope, es, en) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mx-scope-pill';
-      b.dataset.scope = scope;
-      b.textContent = L(es, en);
-      b.onclick = () => {
-        if(typeof currentScope !== 'undefined') currentScope = scope;
-        syncScopePills();
-        if(typeof renderAll === 'function') renderAll();
-      };
-      return b;
-    };
-
-    const pillGoal = makePill('goal', 'Mi meta', 'My goal');
-    const pillAll  = makePill('all',  'Todo 2x2', 'All 2x2');
-    wrap.append(pillGoal, pillAll);
-    tabs.after(wrap);
-
-    function syncScopePills(){
-      const cur = (typeof currentScope !== 'undefined') ? currentScope : 'goal';
-      pillGoal.textContent = L('Mi meta', 'My goal');
-      pillAll.textContent  = L('Todo 2x2', 'All 2x2');
-      pillGoal.classList.toggle('active', cur === 'goal');
-      pillAll.classList.toggle('active',  cur === 'all');
-    }
-
-    if(typeof renderTopStats === 'function'){
-      const prevRenderTop = renderTopStats;
-      window.renderTopStats = function(){
-        prevRenderTop();
-        syncScopePills();
-      };
-    }
-    syncScopePills();
-  })();
 
   groupAccountButtons();
   watchAccount();
