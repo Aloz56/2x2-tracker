@@ -389,17 +389,26 @@ document.getElementById('settingsModal').addEventListener('click', (e) => {
 
 renderAll();
 
-// Logo: cubo 2x2 con una mezcla aleatoria válida (nuevo en cada visita)
+// Logo: cubo 2x2 con una mezcla aleatoria válida (nueva en cada visita)
 function drawLogo(){
   const col=[['#ff8b1f','#e53935'],['#ffd60a','#ffffff'],['#1e6fe0','#22b14c']];
+  const faceNames=['R','U','F'];
   let st=[];
   for(let a=0;a<3;a++) for(const s of [-1,1]) for(const i of [-.5,.5]) for(const j of [-.5,.5]){
     const p=[0,0,0], n=[0,0,0]; p[a]=s; n[a]=s; p[(a+1)%3]=i; p[(a+2)%3]=j;
     st.push({p,n,c:col[a][s>0?1:0]});
   }
   const turn=(v,a)=>{const b=(a+1)%3,c=(a+2)%3,r=v.slice(); r[b]=v[c]; r[c]=-v[b]; return r;};
-  for(let m=0;m<40;m++){
-    const a=Math.floor(Math.random()*3), times=1+Math.floor(Math.random()*3);
+  const scrambleMoves=[];
+  const len = 9 + Math.floor(Math.random()*3); // 9 a 11 movimientos
+  let lastAxis=-1;
+  for(let m=0;m<len;m++){
+    let a;
+    do{ a=Math.floor(Math.random()*3); } while(a===lastAxis);
+    lastAxis=a;
+    const times=1+Math.floor(Math.random()*3); // 1,2,3 giros
+    const suffix = times===1 ? '' : (times===2 ? '2' : "'");
+    scrambleMoves.push(faceNames[a]+suffix);
     for(let k=0;k<times;k++) st.forEach(x=>{ if(x.p[a]>0){ x.p=turn(x.p,a); x.n=turn(x.n,a); } });
   }
   const pt=v=>((v[0]-v[2])*.866).toFixed(3)+','+((v[0]+v[2])*.5-v[1]).toFixed(3);
@@ -408,6 +417,11 @@ function drawLogo(){
     const q=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([i,j])=>{const v=x.p.slice(); v[b]+=i; v[c]+=j; return pt(v);});
     return `<polygon points="${q.join(' ')}" fill="${x.c}" stroke="#111" stroke-width=".13" stroke-linejoin="round"/>`;
   }).join('');
-  document.getElementById('logo').innerHTML=`<svg viewBox="-1.85 -2.1 3.7 4.2" width="30" height="34" aria-hidden="true">${polys}</svg>`;
+  const scrambleText = scrambleMoves.join(' ');
+  document.getElementById('logo').innerHTML =
+    `<span style="display:inline-flex;align-items:center;gap:5px;">
+      <svg viewBox="-1.85 -2.1 3.7 4.2" width="42" height="48" aria-hidden="true">${polys}</svg>
+      <span title="${scrambleText}" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1.3px solid currentColor;font-size:11px;font-weight:700;cursor:help;opacity:.75;">!</span>
+    </span>`;
 }
 drawLogo();
