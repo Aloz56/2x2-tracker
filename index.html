@@ -5,7 +5,7 @@
 <title>2x2 Algorithm Tracker</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:search" content="Interactive 2x2 speedcubing algorithm tracker (CLL, EG-1, EG-2, LEG-1, TCLL, LS-1 to LS-9, TEG-1, PBL). Mark each algorithm by how often you use it, see cases learned vs total algorithms known against a customizable goal. Available in English and Spanish.">
-<link rel="stylesheet" href="estilos.css?v=5">
+<link rel="stylesheet" href="estilos.css?v=7">
 </head>
 <body>
 <header>
@@ -16,26 +16,6 @@
       <button class="lang-btn" data-lang="es">ES</button>
     </div>
     <button class="settings-btn" id="gearBtn">⚙️ <span data-t="goalBtn"></span></button>
-  </div>
-  <div class="stats-box">
-  <div class="stats-label" data-t="showing"></div>
-  <div class="scope-toggle">
-    <button class="scope-btn active" data-scope="goal"><span data-t="scopeGoal"></span></button>
-    <button class="scope-btn" data-scope="all"><span data-t="scopeAll"></span></button>
-  </div>
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="label" data-t="statLearned"></div>
-      <div class="value" id="learnedValue">0/0</div>
-      <div class="bar-track"><div class="bar-fill" id="learnedBar" style="width:0%"></div></div>
-    </div>
-    <div class="stat-card">
-      <div class="label" data-t="statKnown"></div>
-      <div class="value hidden" id="totalValue">0</div>
-      <div class="bar-track hidden" id="totalBarTrack"><div class="bar-fill" id="totalBar" style="width:0%"></div></div>
-      <div class="empty-hint hidden" id="totalEmptyHint"></div>
-    </div>
-  </div>
   </div>
   <div class="stats-note" id="statsNote"></div>
   <div class="view-tabs">
@@ -79,10 +59,10 @@
   </div>
 </div>
 
-<script src="datos.js?v=5"></script>
-<script src="imagenes.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="mejoras.js?v=5"></script>
-<script src="cuentas.js?v=5"></script>
+<script src="datos.js?v=7"></script>
+<script src="imagenes.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="cuentas.js?v=7"></script>
+<script src="mejoras.js?v=7"></script>
 </body>
 </html>
